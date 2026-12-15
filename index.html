@@ -638,6 +638,8 @@
     var modalScoringMode = "manual"; // "manual" (default) | "ball"
     var activeLiveInningsNum = 1;
     var activeManualInningsNum = 1;
+    var bowlerChangePromptActive = false;
+    var autoSwitchNoticeBanner = "";
     var showWicketBox = false;
     var editingBallIndex = null;
     var pendingRestorePayload = null;
@@ -2111,6 +2113,8 @@
       activeModalMatchId = matchId;
       modalScoringMode = "manual"; // Manual Scorecard opens first by default
       activeManualInningsNum = 1;
+      bowlerChangePromptActive = false;
+      autoSwitchNoticeBanner = "";
       showWicketBox = false;
       editingBallIndex = null;
       var m = document.getElementById("match-modal");
@@ -2129,6 +2133,8 @@
 
     window.switchModalScoringMode = function (mode) {
       modalScoringMode = mode;
+      bowlerChangePromptActive = false;
+      autoSwitchNoticeBanner = "";
       showWicketBox = false;
       editingBallIndex = null;
       renderMatchModal();
@@ -2656,7 +2662,7 @@
 
       return (
         '<div class="space-y-4 text-xs">' +
-          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-amber-50/80 p-3 rounded-2xl border border-amber-200">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-amber-50/80 p-3 rounded-2xl border border-amber-200">' +
             '<div class="sm:col-span-2">' +
               '<label class="block font-bold text-amber-950 mb-1">🪙 Toss Winner</label>' +
               '<select id="live-toss-winner" onchange="window.updateLiveToss()" class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-bold text-navy-900">' +
@@ -2669,6 +2675,13 @@
                 '<option value="Bat"' + (st.tossDecision === "Bat" ? ' selected' : '') + '>Opted to Bat</option>' +
                 '<option value="Bowl"' + (st.tossDecision === "Bowl" ? ' selected' : '') + '>Opted to Bowl</option>' +
               '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-amber-950 mb-1">⏱️ Over Limit (Any #)</label>' +
+              '<div class="flex gap-1.5">' +
+                '<input id="live-over-limit" type="number" min="1" max="200" step="1" value="' + getInningsOverLimit(inn) + '" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();window.updateLiveOverLimit();}" class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-bold text-navy-900" placeholder="e.g. 7, 14, 20" />' +
+                '<button type="button" onclick="window.updateLiveOverLimit()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer shrink-0">Set</button>' +
+              '</div>' +
             '</div>' +
           '</div>' +
 
@@ -2684,6 +2697,20 @@
             '</div>' +
           '</div>' +
 
+          (autoSwitchNoticeBanner
+            ? '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 font-extrabold flex items-center justify-between gap-2">' +
+                '<span>🔄 ' + escapeHtml(autoSwitchNoticeBanner) + '</span>' +
+                '<button type="button" onclick="window.dismissAutoSwitchNotice()" class="text-[11px] underline font-bold cursor-pointer">Dismiss</button>' +
+              '</div>'
+            : '') +
+
+          (bowlerChangePromptActive
+            ? '<div class="p-3 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold flex flex-wrap items-center justify-between gap-2">' +
+                '<span>⚾ Over Completed! Select the new bowler for the upcoming over so deliveries are not logged under the previous bowler.</span>' +
+                '<button type="button" onclick="window.acknowledgeBowlerPrompt()" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-black cursor-pointer">Bowler Ready</button>' +
+              '</div>'
+            : '') +
+
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">' +
             '<div>' +
               '<label class="block font-bold text-slate-700 mb-1">Striker (*)</label>' +
@@ -2697,13 +2724,32 @@
                 batSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === inn.nonStriker ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
               '</select>' +
             '</div>' +
-            '<div>' +
-              '<label class="block font-bold text-slate-700 mb-1">Current Bowler</label>' +
-              '<select id="live-bowler" onchange="window.updateLiveCrease()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold">' +
+            '<div id="live-bowler-box" class="' + (bowlerChangePromptActive ? 'p-2 -m-2 rounded-xl bg-amber-100 ring-2 ring-amber-500' : '') + '">' +
+              '<label class="block font-bold mb-1 ' + (bowlerChangePromptActive ? 'text-amber-950 font-black' : 'text-slate-700') + '">' +
+                (bowlerChangePromptActive ? '⚠️ Select New Bowler' : 'Current Bowler') +
+              '</label>' +
+              '<select id="live-bowler" onchange="window.updateLiveCrease()" class="w-full px-2.5 py-2 rounded-xl border ' + (bowlerChangePromptActive ? 'border-amber-500 ring-2 ring-amber-400 bg-amber-50' : 'border-slate-300 bg-white') + ' font-extrabold">' +
                 bowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === inn.currentBowler ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
               '</select>' +
             '</div>' +
           '</div>' +
+
+          (function () {
+            if (activeLiveInningsNum !== 2) return '';
+            var targetRuns = (Number(st.innings1.runs) || 0) + 1;
+            var runsNeeded = Math.max(0, targetRuns - (Number(st.innings2.runs) || 0));
+            var maxOv = Number(st.innings2.maxOvers) || Number(st.innings1.maxOvers) || 20;
+            var ballsRemaining = Math.max(0, (maxOv * 6) - (Number(st.innings2.legalBalls) || 0));
+            var rrr = ballsRemaining > 0 ? ((runsNeeded / ballsRemaining) * 6).toFixed(2) : "—";
+            return '<div class="p-3 rounded-2xl bg-gradient-to-r from-navy-900 to-navy-800 text-white border border-amber-400/40 flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-3">' +
+                '<span class="px-2.5 py-1 rounded-lg bg-saffron-500 text-white font-black text-[11px] uppercase">🎯 Target: ' + targetRuns + '</span>' +
+                '<span class="font-extrabold text-sm text-amber-300">Need ' + runsNeeded + ' run' + (runsNeeded === 1 ? '' : 's') + '</span>' +
+                '<span class="font-bold text-slate-200">in ' + ballsRemaining + ' ball' + (ballsRemaining === 1 ? '' : 's') + '</span>' +
+              '</div>' +
+              '<div class="text-xs font-extrabold text-emerald-300">RRR: ' + rrr + '</div>' +
+            '</div>';
+          })() +
 
           '<div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">' +
             '<div class="font-black uppercase tracking-wider text-navy-900">1-Tap Ball Outcome Keypad</div>' +
@@ -2752,8 +2798,46 @@
       );
     }
 
+   function getInningsOverLimit(inn) {
+      var lim = Number(inn && inn.maxOvers);
+      return (lim > 0) ? lim : 20;
+    }
+
+   function isInningsConcluded(inn) {
+      if (!inn) return false;
+      var maxBalls = getInningsOverLimit(inn) * 6;
+      return (Number(inn.wickets) || 0) >= 10 || (Number(inn.legalBalls) || 0) >= maxBalls;
+    }
+
+   function checkAutoSwitchToSecondInnings(st) {
+      if (activeLiveInningsNum === 1 && isInningsConcluded(st.innings1)) {
+        var reason = (Number(st.innings1.wickets) || 0) >= 10
+          ? "1st Innings all out (10 wickets) — Switched to 2nd Innings!"
+          : ("1st Innings completed (" + getInningsOverLimit(st.innings1) + " overs) — Switched to 2nd Innings!");
+        activeLiveInningsNum = 2;
+        bowlerChangePromptActive = false;
+        showWicketBox = false;
+        editingBallIndex = null;
+        autoSwitchNoticeBanner = reason;
+        showToast(reason);
+        return true;
+      }
+      return false;
+    }
+
+   window.dismissAutoSwitchNotice = function () {
+      autoSwitchNoticeBanner = "";
+      renderMatchModal();
+    };
+
+   window.acknowledgeBowlerPrompt = function () {
+      bowlerChangePromptActive = false;
+      renderMatchModal();
+    };
+
    window.setLiveInningsNum = function (num) {
       activeLiveInningsNum = num;
+      bowlerChangePromptActive = false;
       showWicketBox = false;
       editingBallIndex = null;
       renderMatchModal();
@@ -2794,6 +2878,24 @@
       });
     };
 
+    window.updateLiveOverLimit = function () {
+      if (!isScorer() || !activeModalMatchId) return;
+      var sel = document.getElementById("live-over-limit");
+      if (!sel) return;
+      var newLim = Math.max(1, Number(sel.value) || 20);
+      var st = publicState.matches[activeModalMatchId];
+      st.innings1.maxOvers = newLim;
+      st.innings2.maxOvers = newLim;
+
+      if (activeLiveInningsNum === 1 && isInningsConcluded(st.innings1)) {
+        checkAutoSwitchToSecondInnings(st);
+      }
+      persistPublicState().then(function () {
+        renderMatchModal();
+        showToast("Match over limit set to " + newLim + " overs!");
+      });
+    };
+
     window.toggleWicketBox = function (flag) {
       showWicketBox = flag;
       renderMatchModal();
@@ -2805,7 +2907,8 @@
       inn.striker = document.getElementById("live-striker").value;
       inn.nonStriker = document.getElementById("live-nonstriker").value;
       inn.currentBowler = document.getElementById("live-bowler").value;
-      persistPublicState();
+      bowlerChangePromptActive = false;
+      persistPublicState().then(renderMatchModal);
     };
 
     window.swapLiveStrike = function () {
@@ -2949,11 +3052,14 @@
       if (totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
         var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
       }
-      if (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
+      var completedOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
+      if (completedOver) {
         var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
-        showToast("End of Over " + (inn.legalBalls / 6) + " — Strike rotated!");
+        bowlerChangePromptActive = true;
+        showToast("End of Over " + (inn.legalBalls / 6) + " — Strike rotated! Select new bowler.");
       }
 
+      checkAutoSwitchToSecondInnings(st);
       persistPublicState().then(renderMatchModal);
     };
 
@@ -2998,8 +3104,10 @@
 
       if (inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
         var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
+        bowlerChangePromptActive = true;
       }
 
+      checkAutoSwitchToSecondInnings(st);
       persistPublicState().then(function () {
         renderMatchModal();
         showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
