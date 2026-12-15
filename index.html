@@ -302,22 +302,31 @@
       </section>
 
       <!-- TAB 4: TEAMS & PLAYING XI -->
+     <!-- TAB 4: TEAMS & PLAYING XI -->
       <section id="view-squads" class="hidden space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200">
             <div>
-              <h2 class="text-base sm:text-lg font-black text-navy-900">Participating Colleges &amp; Official Playing XI Rosters</h2>
-              <p class="text-xs text-slate-500">Select a college to view or edit its 15-player roster. Players 1–11 populate Scorecard &amp; Ball-by-Ball dropdowns.</p>
+              <h2 class="text-base sm:text-lg font-black text-navy-900">Playing XI &amp; Squads Manager</h2>
+              <p class="text-xs text-slate-500">Players entered here automatically populate the <strong>Batting</strong> and <strong>Bowling</strong> dropdowns in every Match Scorecard.</p>
             </div>
-            <select id="squad-team-select" onchange="window.renderSquadsView()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold bg-slate-50"></select>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="squad-team-select" onchange="window.renderSquadsView()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold bg-white min-w-[230px]"></select>
+              <button type="button" onclick="window.fillSampleSquad(false)" class="scorer-only hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer">
+                Fill Sample XI (This Team)
+              </button>
+              <button type="button" onclick="window.fillSampleSquad(true)" class="scorer-only hidden px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
+                Fill Sample XI (All 19 Teams)
+              </button>
+            </div>
           </div>
           <div id="squad-editor-container"></div>
         </div>
       </section>
 
-      <!-- TAB 5: STATS & LEADERBOARDS -->
+     <!-- TAB 5: STATS & LEADERBOARDS -->
       <section id="view-stats" class="hidden space-y-5">
-        <div id="stats-dashboard" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+        <div id="stats-dashboard" class="space-y-5"></div>
       </section>
 
       <!-- TAB 6: FEE & WALKOVER LEDGER (SCORER & ADMIN ONLY) -->
@@ -408,42 +417,55 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 3: PRINT / EXPORT OFFICIAL REPORTS (WITH EXPLICIT TBD KEY)      -->
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: PRINT / EXPORT OFFICIAL PDF (10-REPORT TOURNAMENT SUITE)     -->
   <!-- ===================================================================== -->
   <div id="print-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-navy-900">🖨️ Print &amp; Export Official Reports</h3>
-        <button type="button" onclick="window.closePrintModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-black tracking-tight">Print / Export Official PDF</h3>
+        <button type="button" onclick="window.closePrintModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
       </div>
-      <p class="text-xs text-slate-600">
-        Every undecided match clearly prints its exact feeder match (e.g., <strong>TBD (Winner M1)</strong>) along with a complete <strong>TBD Qualification &amp; Feeder Match Key</strong> table so there is zero confusion.
-      </p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 font-bold cursor-pointer">
-          <input type="checkbox" id="rpt-schedule" checked class="w-4 h-4 accent-navy-900" />
-          <span>Full Schedule, Results &amp; TBD Key</span>
-        </label>
-        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 font-bold cursor-pointer">
-          <input type="checkbox" id="rpt-scorecards" checked class="w-4 h-4 accent-navy-900" />
-          <span>Detailed Match Scorecards</span>
-        </label>
-        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 font-bold cursor-pointer">
-          <input type="checkbox" id="rpt-stats" checked class="w-4 h-4 accent-navy-900" />
-          <span>Orange &amp; Purple Cap Leaderboards</span>
-        </label>
-        <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 font-bold cursor-pointer">
-          <input type="checkbox" id="rpt-fees" class="w-4 h-4 accent-navy-900" />
-          <span>Confidential Fee &amp; Walkover Ledger</span>
-        </label>
-      </div>
-      <div class="flex flex-wrap gap-2.5 pt-2">
-        <button type="button" onclick="window.executePrint('print')" class="flex-1 py-2.5 px-4 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold cursor-pointer">
-          🖨️ Direct Print / Save PDF
-        </button>
-        <button type="button" onclick="window.executePrint('download')" class="flex-1 py-2.5 px-4 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
-          ⬇️ Download Report (.html)
-        </button>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="print-section-select" class="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+            SELECT SECTION TO PRINT
+          </label>
+          <select id="print-section-select" onchange="window.onPrintSectionChange()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-navy-900 focus:outline-none focus:ring-2 focus:ring-navy-900">
+            <option value="schedule">Match Schedule &amp; Results</option>
+            <option value="bracket">Tournament Bracket Summary</option>
+            <option value="squads">All Teams Playing XI Rosters</option>
+            <option value="stats">Stats &amp; Leaderboard</option>
+            <option value="fees">Team Entry &amp; Fee Ledger</option>
+            <option value="single_match">Single Match Official Scorecard (Sign-off Sheet)</option>
+            <option value="venue_duty">Venue-Wise &amp; Day-Wise Ground Duty Schedule</option>
+            <option value="awards">Player of the Match &amp; Awards Summary</option>
+            <option value="selection_trial">University Selection Trial Shortlist (24 Dec)</option>
+            <option value="complete">Complete Tournament Report</option>
+          </select>
+        </div>
+
+        <!-- Visible only when "Single Match Official Scorecard" is chosen -->
+        <div id="print-match-picker-wrap" class="hidden">
+          <label for="print-match-select" class="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+            SELECT MATCH FOR OFFICIAL SCORECARD
+          </label>
+          <select id="print-match-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-navy-900"></select>
+        </div>
+
+        <p id="print-section-desc" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 leading-relaxed">
+          Prints the complete 18-match fixture list with exact TBD (Winner M#) labels and the Qualification Key table.
+        </p>
+
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button type="button" onclick="window.executePrint('print')" class="flex-1 py-2.5 px-4 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold cursor-pointer">
+            🖨️ Direct Print / Save PDF
+          </button>
+          <button type="button" onclick="window.executePrint('download')" class="flex-1 py-2.5 px-4 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
+            ⬇️ Download Report (.html)
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1707,6 +1729,46 @@
       }).join("");
     };
 
+   var DEFAULT_XI_ROLES = [
+      "Batter", "Batter", "Batter", "Batter", "Wicket-Keeper",
+      "All-Rounder", "All-Rounder", "Bowler", "Bowler", "Bowler", "Bowler"
+    ];
+
+    function getTeamSquadData(tid) {
+      if (!publicState.squadDetails) publicState.squadDetails = {};
+      if (!publicState.squadDetails[tid]) {
+        var existing = publicState.squads[tid] || createDefaultSquad();
+        var xi = [];
+        var cIdx = 0;
+        var wkIdx = 4;
+        for (var i = 0; i < 11; i++) {
+          var rawName = String(existing[i] || "");
+          if (rawName.indexOf("(C)") !== -1) cIdx = i;
+          if (rawName.indexOf("(WK)") !== -1) wkIdx = i;
+          var clean = rawName.replace(/\s*\(C\)/g, "").replace(/\s*\(WK\)/g, "").trim();
+          xi.push({ name: clean, role: DEFAULT_XI_ROLES[i] });
+        }
+        publicState.squadDetails[tid] = { xi: xi, captainIdx: cIdx, wkIdx: wkIdx, subs: [] };
+      }
+      return publicState.squadDetails[tid];
+    }
+
+    function syncSquadNamesArray(tid) {
+      var data = getTeamSquadData(tid);
+      var out = [];
+      for (var i = 0; i < 11; i++) {
+        var p = data.xi[i] || { name: "", role: DEFAULT_XI_ROLES[i] };
+        var label = (p.name || ("Player " + (i + 1))).trim();
+        if (i === data.captainIdx) label += " (C)";
+        if (i === data.wkIdx) label += " (WK)";
+        out.push(label);
+      }
+      (data.subs || []).forEach(function (s, idx) {
+        out.push((s.name || ("Sub " + (idx + 12))).trim());
+      });
+      publicState.squads[tid] = out;
+    }
+
     window.renderSquadsView = function () {
       var sel = document.getElementById("squad-team-select");
       var box = document.getElementById("squad-editor-container");
@@ -1714,38 +1776,139 @@
 
       if (!sel.options.length) {
         sel.innerHTML = TEAMS.map(function (t) {
-          return '<option value="' + t.id + '">#' + t.id + ' — ' + escapeHtml(t.name) + ' (Pool ' + t.pool + ')</option>';
+          return '<option value="' + t.id + '">' + t.id + '. ' + escapeHtml(t.name) + ' (Pool-' + t.pool + ')</option>';
         }).join("");
       }
+
       var tid = Number(sel.value) || 1;
       var team = getTeamById(tid);
-      var list = publicState.squads[tid] || createDefaultSquad();
+      var data = getTeamSquadData(tid);
+      var canEdit = isScorer();
+      var roles = ["Batter", "Bowler", "All-Rounder", "Wicket-Keeper"];
+
+      var xiRows = data.xi.map(function (p, idx) {
+        return '<tr class="border-b border-slate-100 hover:bg-slate-50/70">' +
+          '<td class="py-2 px-3 font-bold text-slate-500 text-xs w-8">' + (idx + 1) + '</td>' +
+          '<td class="py-2 px-2">' +
+            (canEdit
+              ? '<input type="text" data-xi-idx="' + idx + '" value="' + escapeHtml(p.name) + '" placeholder="Player #' + (idx + 1) + ' Full Name" class="xi-name-inp w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white" />'
+              : '<span class="text-xs font-bold text-slate-800">' + escapeHtml(p.name || ("Player #" + (idx + 1))) + (idx === data.captainIdx ? ' (C)' : '') + (idx === data.wkIdx ? ' (WK)' : '') + '</span>') +
+          '</td>' +
+          '<td class="py-2 px-2 w-40">' +
+            (canEdit
+              ? '<select data-xi-role="' + idx + '" class="xi-role-inp w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white">' +
+                  roles.map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + r + '</option>'; }).join("") +
+                '</select>'
+              : '<span class="text-xs text-slate-600 font-semibold">' + escapeHtml(p.role) + '</span>') +
+          '</td>' +
+          '<td class="py-2 px-2 text-center w-12">' +
+            '<input type="radio" name="xi-captain" value="' + idx + '"' + (idx === data.captainIdx ? ' checked' : '') + (canEdit ? '' : ' disabled') + ' class="w-4 h-4 accent-sky-600 cursor-pointer" />' +
+          '</td>' +
+          '<td class="py-2 px-2 text-center w-12">' +
+            '<input type="radio" name="xi-wk" value="' + idx + '"' + (idx === data.wkIdx ? ' checked' : '') + (canEdit ? '' : ' disabled') + ' class="w-4 h-4 accent-sky-600 cursor-pointer" />' +
+          '</td>' +
+        '</tr>';
+      }).join("");
+
+      var subsHtml = (data.subs && data.subs.length) ? data.subs.map(function (s, sIdx) {
+        return '<div class="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50">' +
+          '<span class="w-6 h-6 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-black flex items-center justify-center shrink-0">' + (12 + sIdx) + '</span>' +
+          (canEdit
+            ? '<input type="text" data-sub-idx="' + sIdx + '" value="' + escapeHtml(s.name) + '" placeholder="Sub #' + (12 + sIdx) + ' Full Name" class="sub-name-inp flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-white" />' +
+              '<button type="button" onclick="window.removeSquadSub(' + tid + ',' + sIdx + ')" class="text-rose-600 font-black px-1.5 cursor-pointer">✕</button>'
+            : '<span class="text-xs font-bold text-slate-700">' + escapeHtml(s.name) + '</span>') +
+        '</div>';
+      }).join("") : '<div class="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400 italic">No substitutes added. Click &quot;+ Add Sub&quot; to add squad extras.</div>';
 
       box.innerHTML =
-        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">' +
-          list.map(function (p, idx) {
-            var isXI = idx < 11;
-            return '<div class="flex items-center gap-2 p-2 rounded-xl border ' + (isXI ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50') + '">' +
-              '<span class="w-6 h-6 rounded-lg ' + (isXI ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700') + ' text-[11px] font-black flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
-              (isScorer()
-                ? '<input type="text" data-squad-idx="' + idx + '" value="' + escapeHtml(p) + '" class="squad-player-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white" />'
-                : '<span class="text-xs font-bold text-slate-800">' + escapeHtml(p) + '</span>') +
-            '</div>';
-          }).join("") +
+        '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">' +
+          '<div class="lg:col-span-8">' +
+            '<div class="flex items-center justify-between mb-2.5">' +
+              '<span class="text-xs font-black uppercase tracking-wider text-navy-900">PLAYING XI (SLOTS #1 – #11)</span>' +
+              '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">Auto-Synced to Match Dropdowns</span>' +
+            '</div>' +
+            '<div class="rounded-xl border border-slate-200 overflow-x-auto">' +
+              '<table class="w-full text-left">' +
+                '<thead class="bg-slate-50 text-[11px] font-black uppercase text-slate-500 border-b border-slate-200">' +
+                  '<tr><th class="py-2.5 px-3">#</th><th class="py-2.5 px-2">Player Name</th><th class="py-2.5 px-2">Role</th><th class="py-2.5 px-2 text-center">C</th><th class="py-2.5 px-2 text-center">WK</th></tr>' +
+                '</thead>' +
+                '<tbody>' + xiRows + '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+          '<div class="lg:col-span-4 space-y-3">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="text-xs font-black uppercase tracking-wider text-navy-900">SUBSTITUTES / EXTRAS (12–15)</span>' +
+              (canEdit && (data.subs || []).length < 4 ? '<button type="button" onclick="window.addSquadSub(' + tid + ')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-extrabold cursor-pointer">+ Add Sub</button>' : '') +
+            '</div>' +
+            '<div class="space-y-2">' + subsHtml + '</div>' +
+          '</div>' +
         '</div>' +
-        (isScorer() ? '<div class="mt-4 flex justify-end"><button type="button" onclick="window.saveTeamSquad(' + tid + ')" class="px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold cursor-pointer">💾 Save ' + escapeHtml(team.name) + ' Squad</button></div>' : '');
+        (canEdit ? '<div class="mt-4 flex justify-end"><button type="button" onclick="window.saveTeamSquad(' + tid + ')" class="px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold cursor-pointer">💾 Save ' + escapeHtml(team.name) + ' Squad</button></div>' : '');
     };
 
-    window.saveTeamSquad = function (tid) {
-      if (!isScorer()) return;
-      var inputs = document.querySelectorAll(".squad-player-input");
-      var updated = [];
-      inputs.forEach(function (inp) {
-        updated.push((inp.value || "").trim() || ("Player " + (updated.length + 1)));
+    function readSquadDOM(tid) {
+      var data = getTeamSquadData(tid);
+      document.querySelectorAll(".xi-name-inp").forEach(function (inp) {
+        var i = Number(inp.getAttribute("data-xi-idx"));
+        if (data.xi[i]) data.xi[i].name = (inp.value || "").trim();
       });
-      publicState.squads[tid] = updated;
+      document.querySelectorAll(".xi-role-inp").forEach(function (sel) {
+        var i = Number(sel.getAttribute("data-xi-role"));
+        if (data.xi[i]) data.xi[i].role = sel.value;
+      });
+      var cRadio = document.querySelector('input[name="xi-captain"]:checked');
+      var wkRadio = document.querySelector('input[name="xi-wk"]:checked');
+      if (cRadio) data.captainIdx = Number(cRadio.value);
+      if (wkRadio) data.wkIdx = Number(wkRadio.value);
+      document.querySelectorAll(".sub-name-inp").forEach(function (inp) {
+        var s = Number(inp.getAttribute("data-sub-idx"));
+        if (data.subs[s]) data.subs[s].name = (inp.value || "").trim();
+      });
+    }
+
+    window.addSquadSub = function (tid) {
+      if (!isScorer()) return;
+      readSquadDOM(tid);
+      var data = getTeamSquadData(tid);
+      if (data.subs.length < 4) data.subs.push({ name: "" });
+      window.renderSquadsView();
+    };
+
+    window.removeSquadSub = function (tid, sIdx) {
+      if (!isScorer()) return;
+      readSquadDOM(tid);
+      var data = getTeamSquadData(tid);
+      data.subs.splice(sIdx, 1);
+      window.renderSquadsView();
+    };
+
+    window.fillSampleSquad = function (allTeams) {
+      if (!isScorer()) return;
+      var sampleNames = [
+        "Rohit Sharma", "Aarav Verma", "Vikram Singh", "Karan Yadav", "Deepak Jangid",
+        "Manish Jat", "Sandeep Choudhary", "Ankit Meena", "Rahul Gurjar", "Pradeep Kumawat", "Vikas Saini"
+      ];
+      var targetIds = allTeams ? TEAMS.map(function (t) { return t.id; }) : [Number(document.getElementById("squad-team-select").value) || 1];
+      targetIds.forEach(function (tid) {
+        var data = getTeamSquadData(tid);
+        data.xi = sampleNames.map(function (nm, idx) { return { name: nm, role: DEFAULT_XI_ROLES[idx] }; });
+        data.captainIdx = 0;
+        data.wkIdx = 4;
+        syncSquadNamesArray(tid);
+      });
       persistPublicState().then(function () {
-        showToast("Squad saved & synced!");
+        window.renderSquadsView();
+        showToast(allTeams ? "Sample XI filled for all 19 teams!" : "Sample XI filled for this team!");
+      });
+    };
+
+ window.saveTeamSquad = function (tid) {
+      if (!isScorer()) return;
+      readSquadDOM(tid);
+      syncSquadNamesArray(tid);
+      persistPublicState().then(function () {
+        showToast("Playing XI & Squad saved & synced!");
         window.renderSquadsView();
       });
     };
@@ -1755,28 +1918,139 @@
       if (!dash) return;
       var lb = computeLeaderboards();
 
+      var matchesPlayed = 0;
+      var walkovers = 0;
+      var totalRuns = 0;
+      var totalWickets = 0;
+      var teamTotals = [];
+
+      MATCH_DEFINITIONS.forEach(function (def) {
+        var st = publicState.matches[def.id];
+        if (!st) return;
+        var teams = resolveMatchTeams(def.id);
+
+        if (st.status === "walkover") {
+          walkovers++;
+        } else if (st.status === "completed" || st.status === "live" || st.winner) {
+          matchesPlayed++;
+        }
+
+        [st.innings1, st.innings2].forEach(function (rawInn, idx) {
+          var inn = normalizeInnings(rawInn, idx === 0 ? "A" : "B", idx === 0 ? "B" : "A");
+          var r = Number(inn.runs) || 0;
+          var w = Number(inn.wickets) || 0;
+          totalRuns += r;
+          totalWickets += w;
+
+          if (r > 0 || w > 0 || inn.legalBalls > 0) {
+            var batTeam = inn.batSide === "A" ? teams.shortA : teams.shortB;
+            var oppTeam = inn.batSide === "A" ? teams.shortB : teams.shortA;
+            teamTotals.push({
+              team: batTeam,
+              opp: oppTeam,
+              matchNum: def.num,
+              runs: r,
+              wickets: w,
+              overs: inn.overs || "0.0"
+            });
+          }
+        });
+      });
+
+      teamTotals.sort(function (a, b) {
+        return b.runs - a.runs || a.wickets - b.wickets;
+      });
+
+      var topBoundaries = lb.topBat.filter(function (b) {
+        return (b.fours + b.sixes) > 0;
+      }).sort(function (a, b) {
+        return (b.sixes + b.fours) - (a.sixes + a.fours) || b.sixes - a.sixes;
+      });
+
       dash.innerHTML =
-        '<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">' +
-          '<h3 class="text-base font-black text-navy-900 mb-3">🧢 Orange Cap — Top Run Scorers</h3>' +
-          '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
-            '<thead class="bg-slate-100 text-slate-600"><tr><th class="py-2 px-3">#</th><th class="py-2 px-3">Batter</th><th class="py-2 px-3">College</th><th class="py-2 px-2 text-right">Runs</th><th class="py-2 px-2 text-right">Balls</th><th class="py-2 px-2 text-right">4s/6s</th></tr></thead>' +
-            '<tbody class="divide-y divide-slate-100">' +
-              (lb.topBat.length ? lb.topBat.slice(0, 15).map(function (b, i) {
-                return '<tr><td class="py-2 px-3 font-black">' + (i + 1) + '</td><td class="py-2 px-3 font-bold text-navy-900">' + escapeHtml(b.name) + '</td><td class="py-2 px-3 text-slate-600">' + escapeHtml(b.team) + '</td><td class="py-2 px-2 text-right font-black text-orange-600">' + b.runs + '</td><td class="py-2 px-2 text-right">' + b.balls + '</td><td class="py-2 px-2 text-right">' + b.fours + '/' + b.sixes + '</td></tr>';
-              }).join("") : '<tr><td colspan="6" class="py-4 px-3 text-slate-400 italic text-center">No batting stats recorded yet</td></tr>') +
-            '</tbody>' +
-          '</table></div>' +
+        // 1. TOP 4 SUMMARY CARDS
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
+          '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-slate-500">Matches Played</div>' +
+            '<div class="text-2xl sm:text-3xl font-black text-navy-900 mt-1">' + matchesPlayed + '</div>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-amber-300 p-4 shadow-sm">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-amber-700">Walkovers</div>' +
+            '<div class="text-2xl sm:text-3xl font-black text-amber-700 mt-1">' + walkovers + '</div>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-emerald-300 p-4 shadow-sm">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-emerald-700">Total Runs</div>' +
+            '<div class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">' + totalRuns.toLocaleString("en-IN") + '</div>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-purple-300 p-4 shadow-sm">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-purple-700">Total Wickets</div>' +
+            '<div class="text-2xl sm:text-3xl font-black text-purple-700 mt-1">' + totalWickets + '</div>' +
+          '</div>' +
         '</div>' +
-        '<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">' +
-          '<h3 class="text-base font-black text-navy-900 mb-3">🧢 Purple Cap — Top Wicket Takers</h3>' +
-          '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
-            '<thead class="bg-slate-100 text-slate-600"><tr><th class="py-2 px-3">#</th><th class="py-2 px-3">Bowler</th><th class="py-2 px-3">College</th><th class="py-2 px-2 text-right">Wkts</th><th class="py-2 px-2 text-right">Overs</th><th class="py-2 px-2 text-right">Runs</th></tr></thead>' +
-            '<tbody class="divide-y divide-slate-100">' +
-              (lb.topBowl.length ? lb.topBowl.slice(0, 15).map(function (bw, i) {
-                return '<tr><td class="py-2 px-3 font-black">' + (i + 1) + '</td><td class="py-2 px-3 font-bold text-navy-900">' + escapeHtml(bw.name) + '</td><td class="py-2 px-3 text-slate-600">' + escapeHtml(bw.team) + '</td><td class="py-2 px-2 text-right font-black text-purple-700">' + bw.wickets + '</td><td class="py-2 px-2 text-right">' + formatBallsToOvers(bw.balls) + '</td><td class="py-2 px-2 text-right">' + bw.runs + '</td></tr>';
-              }).join("") : '<tr><td colspan="6" class="py-4 px-3 text-slate-400 italic text-center">No bowling stats recorded yet</td></tr>') +
-            '</tbody>' +
-          '</table></div>' +
+
+        // 2. 2x2 LEADERBOARD GRID
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
+
+          // Card 1: Top Run Scorers (Orange Cap)
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
+            '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Top Run Scorers (Orange Cap)</h3>' +
+            (lb.topBat.length ? (
+              '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+                '<thead class="bg-slate-50 text-slate-500 border-b border-slate-200"><tr><th class="py-2 px-2">#</th><th class="py-2 px-2">Batter</th><th class="py-2 px-2">College</th><th class="py-2 px-2 text-right">Runs</th><th class="py-2 px-2 text-right">Balls</th><th class="py-2 px-2 text-right">4s/6s</th></tr></thead>' +
+                '<tbody class="divide-y divide-slate-100">' +
+                  lb.topBat.slice(0, 10).map(function (b, i) {
+                    return '<tr><td class="py-2 px-2 font-black text-slate-500">' + (i + 1) + '</td><td class="py-2 px-2 font-bold text-navy-900">' + escapeHtml(b.name) + '</td><td class="py-2 px-2 text-slate-600">' + escapeHtml(b.team) + '</td><td class="py-2 px-2 text-right font-black text-orange-600">' + b.runs + '</td><td class="py-2 px-2 text-right">' + b.balls + '</td><td class="py-2 px-2 text-right">' + b.fours + '/' + b.sixes + '</td></tr>';
+                  }).join("") +
+                '</tbody>' +
+              '</table></div>'
+            ) : '<p class="text-xs text-slate-400 italic py-2">Enter match scorecards to populate Orange Cap.</p>') +
+          '</div>' +
+
+          // Card 2: Top Wicket Takers (Purple Cap)
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
+            '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Top Wicket Takers (Purple Cap)</h3>' +
+            (lb.topBowl.length ? (
+              '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+                '<thead class="bg-slate-50 text-slate-500 border-b border-slate-200"><tr><th class="py-2 px-2">#</th><th class="py-2 px-2">Bowler</th><th class="py-2 px-2">College</th><th class="py-2 px-2 text-right">Wkts</th><th class="py-2 px-2 text-right">Overs</th><th class="py-2 px-2 text-right">Runs</th></tr></thead>' +
+                '<tbody class="divide-y divide-slate-100">' +
+                  lb.topBowl.slice(0, 10).map(function (bw, i) {
+                    return '<tr><td class="py-2 px-2 font-black text-slate-500">' + (i + 1) + '</td><td class="py-2 px-2 font-bold text-navy-900">' + escapeHtml(bw.name) + '</td><td class="py-2 px-2 text-slate-600">' + escapeHtml(bw.team) + '</td><td class="py-2 px-2 text-right font-black text-purple-700">' + bw.wickets + '</td><td class="py-2 px-2 text-right">' + formatBallsToOvers(bw.balls) + '</td><td class="py-2 px-2 text-right">' + bw.runs + '</td></tr>';
+                  }).join("") +
+                '</tbody>' +
+              '</table></div>'
+            ) : '<p class="text-xs text-slate-400 italic py-2">Enter bowling figures to populate Purple Cap.</p>') +
+          '</div>' +
+
+          // Card 3: Highest Team Totals
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
+            '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Highest Team Totals</h3>' +
+            (teamTotals.length ? (
+              '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+                '<thead class="bg-slate-50 text-slate-500 border-b border-slate-200"><tr><th class="py-2 px-2">#</th><th class="py-2 px-2">Team</th><th class="py-2 px-2">Match / Opponent</th><th class="py-2 px-2 text-right">Score</th></tr></thead>' +
+                '<tbody class="divide-y divide-slate-100">' +
+                  teamTotals.slice(0, 10).map(function (tt, i) {
+                    return '<tr><td class="py-2 px-2 font-black text-slate-500">' + (i + 1) + '</td><td class="py-2 px-2 font-bold text-navy-900">' + escapeHtml(tt.team) + '</td><td class="py-2 px-2 text-slate-500">M' + tt.matchNum + ' vs ' + escapeHtml(tt.opp) + '</td><td class="py-2 px-2 text-right font-black text-emerald-700">' + tt.runs + '/' + tt.wickets + ' (' + escapeHtml(tt.overs) + ')</td></tr>';
+                  }).join("") +
+                '</tbody>' +
+              '</table></div>'
+            ) : '<p class="text-xs text-slate-400 italic py-2">No team totals recorded yet.</p>') +
+          '</div>' +
+
+          // Card 4: Most Boundaries (6s & 4s)
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
+            '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Most Boundaries (6s &amp; 4s)</h3>' +
+            (topBoundaries.length ? (
+              '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+                '<thead class="bg-slate-50 text-slate-500 border-b border-slate-200"><tr><th class="py-2 px-2">#</th><th class="py-2 px-2">Batter</th><th class="py-2 px-2">College</th><th class="py-2 px-2 text-right">4s</th><th class="py-2 px-2 text-right">6s</th><th class="py-2 px-2 text-right">Total</th></tr></thead>' +
+                '<tbody class="divide-y divide-slate-100">' +
+                  topBoundaries.slice(0, 10).map(function (b, i) {
+                    return '<tr><td class="py-2 px-2 font-black text-slate-500">' + (i + 1) + '</td><td class="py-2 px-2 font-bold text-navy-900">' + escapeHtml(b.name) + '</td><td class="py-2 px-2 text-slate-600">' + escapeHtml(b.team) + '</td><td class="py-2 px-2 text-right font-bold text-emerald-700">' + b.fours + '</td><td class="py-2 px-2 text-right font-bold text-purple-700">' + b.sixes + '</td><td class="py-2 px-2 text-right font-black text-navy-900">' + (b.fours + b.sixes) + '</td></tr>';
+                  }).join("") +
+                '</tbody>' +
+              '</table></div>'
+            ) : '<p class="text-xs text-slate-400 italic py-2">No boundaries recorded yet.</p>') +
+          '</div>' +
+
         '</div>';
     }
 
@@ -2195,11 +2469,43 @@
       showToast("Innings " + innIdx + " total updated to " + inn.runs);
     };
 
-    window.saveManualMatchForm = function () {
+   window.saveManualMatchForm = function () {
       if (!isScorer() || !activeModalMatchId) return;
       var st = publicState.matches[activeModalMatchId];
+      var teams = resolveMatchTeams(activeModalMatchId);
       pushManualRevision(st, "Saved Manual Scorecard");
       readManualDOMIntoState(st);
+
+      // Clear winner if match is void
+      if (st.status === "both_absent") {
+        st.winner = "";
+        st.absentTeam = "";
+      }
+
+      // Auto-check winner against runs when match is not a walkover
+      if (st.status !== "walkover" && st.status !== "both_absent") {
+        var i1 = st.innings1, i2 = st.innings2;
+        if ((i1.runs > 0 || i2.runs > 0) && i1.runs !== i2.runs) {
+          var bat1Team = i1.batSide === "A" ? teams.teamA : teams.teamB;
+          var bat2Team = i2.batSide === "A" ? teams.teamA : teams.teamB;
+          var higherTeam = i1.runs > i2.runs ? bat1Team : bat2Team;
+          if (higherTeam) {
+            if (!st.winner && st.status === "completed") {
+              st.winner = String(higherTeam.id);
+            } else if (st.winner && Number(st.winner) !== higherTeam.id) {
+              var pickedTeam = getTeamById(st.winner);
+              var ok = window.confirm(
+                "Score Mismatch Warning!\n\n" +
+                higherTeam.name + " scored higher (" + Math.max(i1.runs, i2.runs) + " vs " + Math.min(i1.runs, i2.runs) + "), " +
+                "but you selected " + (pickedTeam ? pickedTeam.name : "another team") + " as Winner.\n\n" +
+                "Click OK to auto-fix winner to " + higherTeam.name + ", or Cancel to keep your selection."
+              );
+              if (ok) st.winner = String(higherTeam.id);
+            }
+          }
+        }
+      }
+
       if (st.winner && st.status === "upcoming") st.status = "completed";
       persistPublicState().then(function () {
         showToast("Match scorecard saved & bracket updated!");
@@ -2663,82 +2969,272 @@
     // =========================================================================
     // 10. PRINT / EXPORT REPORTS (WITH EXPLICIT TBD QUALIFICATION KEY)
     // =========================================================================
+    var PRINT_DESCRIPTIONS = {
+      schedule: "Prints the complete 18-match fixture list with exact TBD (Winner M#) labels and the Qualification Key table.",
+      bracket: "Prints a round-by-round Knockout Bracket Summary from Preliminary Round to the Grand Final.",
+      squads: "Prints all 19 participating colleges with their official Playing XI (1–11), Captain (C), Wicket-Keeper (WK), and Substitutes.",
+      stats: "Prints Tournament Summary counters, Orange Cap, Purple Cap, Highest Team Totals, and Most Boundaries.",
+      fees: "Prints the confidential Entry Fee & Receipt Ledger with Paid/Pending status and total amount collected.",
+      single_match: "Prints a BCCI/University-style full batting & bowling scorecard with Umpire & Captain signature lines.",
+      venue_duty: "Groups all 18 matches by Venue (SBN, Aravali, SML) and Date with ground coordinator contact numbers.",
+      awards: "Prints the Closing Ceremony summary: Champion, Runner-Up, Orange Cap, Purple Cap, and Match-by-Match PoM.",
+      selection_trial: "Prints an auto-ranked shortlist of top batters and bowlers for the 24 Dec 2026 University Selection Trial.",
+      complete: "Prints the full master tournament dossier combining Schedule, Bracket, Stats, Awards, and Fee Ledger."
+    };
+
+    window.onPrintSectionChange = function () {
+      var sel = document.getElementById("print-section-select");
+      var pickerWrap = document.getElementById("print-match-picker-wrap");
+      var descEl = document.getElementById("print-section-desc");
+      if (!sel) return;
+      var val = sel.value;
+      if (descEl) descEl.textContent = PRINT_DESCRIPTIONS[val] || "";
+      if (pickerWrap) {
+        if (val === "single_match") pickerWrap.classList.remove("hidden");
+        else pickerWrap.classList.add("hidden");
+      }
+    };
+
     window.openPrintModal = function () {
       if (!isScorer()) {
         showToast("Print / PDF disabled in Public View-Only mode", "warn");
         return;
       }
+      var matchSel = document.getElementById("print-match-select");
+      if (matchSel) {
+        matchSel.innerHTML = MATCH_DEFINITIONS.map(function (def) {
+          var t = resolveMatchTeams(def.id);
+          return '<option value="' + def.id + '">Match ' + def.num + ' (' + def.date + ') — ' + escapeHtml(t.shortA) + ' vs ' + escapeHtml(t.shortB) + '</option>';
+        }).join("");
+      }
+      window.onPrintSectionChange();
       document.getElementById("print-modal").classList.remove("hidden");
     };
+
     window.closePrintModal = function () {
       document.getElementById("print-modal").classList.add("hidden");
     };
 
+    function buildSingleMatchPrintHTML(def) {
+      var st = publicState.matches[def.id];
+      var t = resolveMatchTeams(def.id);
+      var v = VENUES[def.venue];
+      var out = [];
+      out.push('<div style="border:1.5px solid #0b1933;border-radius:8px;padding:12px;margin-bottom:14px;page-break-inside:avoid;">');
+      out.push('<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:6px;margin-bottom:8px;">');
+      out.push('<div><strong style="font-size:13px;color:#0b1933;">MATCH ' + def.num + ' (' + escapeHtml(def.round) + ')</strong><br/><span style="font-size:11px;color:#475569;">' + def.date + ' • ' + def.time + ' • ' + escapeHtml(v.fullName) + '</span></div>');
+      out.push('<div style="text-align:right;font-size:11px;"><strong>Result:</strong> ' + escapeHtml(getMatchResultSummary(def, st, t)) + (st.pom ? '<br/><strong>Player of the Match:</strong> ' + escapeHtml(st.pom) : '') + '</div>');
+      out.push('</div>');
+
+      [st.innings1, st.innings2].forEach(function (rawInn, idx) {
+        var inn = normalizeInnings(rawInn, idx === 0 ? "A" : "B", idx === 0 ? "B" : "A");
+        var batName = inn.batSide === "A" ? t.shortA : t.shortB;
+        var exTot = (inn.extras.wd || 0) + (inn.extras.nb || 0) + (inn.extras.b || 0) + (inn.extras.lb || 0);
+        out.push('<div style="margin-top:8px;">');
+        out.push('<div style="background:#f1f5f9;padding:5px 8px;font-size:11px;font-weight:bold;display:flex;justify-content:space-between;"><span>Innings ' + (idx + 1) + ': ' + escapeHtml(batName) + '</span><span>' + inn.runs + '/' + inn.wickets + ' (' + escapeHtml(inn.overs) + ' Ov)</span></div>');
+        out.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;"><thead><tr style="background:#f8fafc;"><th style="padding:4px;border:1px solid #cbd5e1;text-align:left;">Batter</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:left;">Dismissal</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">R</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">B</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">4s</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">6s</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">SR</th></tr></thead><tbody>');
+        if (inn.batting.length) {
+          inn.batting.forEach(function (b) {
+            var sr = b.balls > 0 ? ((b.runs / b.balls) * 100).toFixed(1) : "0.0";
+            out.push('<tr><td style="padding:4px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(b.name) + '</td><td style="padding:4px;border:1px solid #cbd5e1;">' + escapeHtml(b.dismissal || "not out") + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">' + (b.runs || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + (b.balls || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + (b.fours || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + (b.sixes || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + sr + '</td></tr>');
+          });
+        } else {
+          out.push('<tr><td colspan="7" style="padding:5px;border:1px solid #cbd5e1;color:#64748b;font-style:italic;">No batting entries recorded</td></tr>');
+        }
+        out.push('</tbody></table>');
+        out.push('<div style="font-size:10px;padding:4px 2px;color:#334155;"><strong>Extras:</strong> ' + exTot + ' (wd ' + (inn.extras.wd || 0) + ', nb ' + (inn.extras.nb || 0) + ', b ' + (inn.extras.b || 0) + ', lb ' + (inn.extras.lb || 0) + ')' + (inn.fow.length ? ' &nbsp;|&nbsp; <strong>FoW:</strong> ' + inn.fow.map(escapeHtml).join(", ") : '') + '</div>');
+
+        out.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;"><thead><tr style="background:#f8fafc;"><th style="padding:4px;border:1px solid #cbd5e1;text-align:left;">Bowler</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">O</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">M</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">R</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">W</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Econ</th></tr></thead><tbody>');
+        if (inn.bowling.length) {
+          inn.bowling.forEach(function (bw) {
+            var bb = oversStringToBalls(bw.overs);
+            var ec = bb > 0 ? ((bw.runs / bb) * 6).toFixed(2) : "0.00";
+            out.push('<tr><td style="padding:4px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(bw.name) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + escapeHtml(bw.overs) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + (bw.maidens || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + (bw.runs || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">' + (bw.wickets || 0) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + ec + '</td></tr>');
+          });
+        } else {
+          out.push('<tr><td colspan="6" style="padding:5px;border:1px solid #cbd5e1;color:#64748b;font-style:italic;">No bowling entries recorded</td></tr>');
+        }
+        out.push('</tbody></table></div>');
+      });
+
+      out.push('</div>');
+      return out.join("");
+    }
+
     window.executePrint = function (mode) {
       if (!isScorer()) return;
-      var incSched = document.getElementById("rpt-schedule").checked;
-      var incCards = document.getElementById("rpt-scorecards").checked;
-      var incStats = document.getElementById("rpt-stats").checked;
-      var incFees = document.getElementById("rpt-fees").checked;
+      var sectionEl = document.getElementById("print-section-select");
+      var section = sectionEl ? sectionEl.value : "schedule";
+      var lb = computeLeaderboards();
 
       var parts = [
-        '<div style="font-family:Inter,Arial,sans-serif;color:#0f172a;padding:20px;max-width:1000px;margin:0 auto;">',
-        '<h1 style="margin:0;font-size:19px;color:#0b1933;">PANDIT DEENDAYAL UPADHYAYA SHEKHAWATI UNIVERSITY, SIKAR</h1>',
-        '<h2 style="margin:4px 0 12px;font-size:14px;color:#ea580c;">SBN PG College, Shrimadhopur — Cricket Tournament 2026–27 Official Report</h2>'
+        '<div style="font-family:Inter,Arial,sans-serif;color:#0f172a;padding:18px;max-width:1020px;margin:0 auto;">',
+        '<div style="border-bottom:3px solid #0b1933;padding-bottom:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;">',
+          '<div>',
+            '<div style="font-size:11px;font-weight:800;color:#ea580c;letter-spacing:0.06em;">PANDIT DEENDAYAL UPADHYAYA SHEKHAWATI UNIVERSITY, SIKAR</div>',
+            '<h1 style="margin:2px 0 0;font-size:18px;color:#0b1933;">SBN PG College, Shrimadhopur — Cricket Tournament 2026–27</h1>',
+          '</div>',
+          '<div style="text-align:right;font-size:10px;color:#475569;">Generated: ' + new Date().toLocaleString() + '<br/>Official Organizer Copy</div>',
+        '</div>'
       ];
 
-      if (incSched) {
-        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;border-bottom:2px solid #0b1933;padding-bottom:4px;">1. Official Match Schedule, Results &amp; Explicit TBD Feeder Labels</h3>');
-        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px;"><thead><tr style="background:#0b1933;color:#fff;"><th style="padding:6px;border:1px solid #cbd5e1;">Match</th><th style="padding:6px;border:1px solid #cbd5e1;">Date &amp; Time</th><th style="padding:6px;border:1px solid #cbd5e1;">Venue</th><th style="padding:6px;border:1px solid #cbd5e1;">Fixture (With Exact TBD Source)</th><th style="padding:6px;border:1px solid #cbd5e1;">Result / Status</th></tr></thead><tbody>');
+      function addScheduleSection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Match Schedule, Results &amp; Explicit TBD Feeder Labels</h3>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:12px;"><thead><tr style="background:#0b1933;color:#fff;"><th style="padding:6px;border:1px solid #cbd5e1;">Match</th><th style="padding:6px;border:1px solid #cbd5e1;">Date &amp; Time</th><th style="padding:6px;border:1px solid #cbd5e1;">Venue</th><th style="padding:6px;border:1px solid #cbd5e1;">Fixture</th><th style="padding:6px;border:1px solid #cbd5e1;">Result / Status</th></tr></thead><tbody>');
         MATCH_DEFINITIONS.forEach(function (def) {
           var st = publicState.matches[def.id];
           var t = resolveMatchTeams(def.id);
-          parts.push('<tr><td style="padding:6px;border:1px solid #cbd5e1;font-weight:bold;">M' + def.num + ' (' + escapeHtml(def.round) + ')</td><td style="padding:6px;border:1px solid #cbd5e1;">' + def.date + ' • ' + def.time + '</td><td style="padding:6px;border:1px solid #cbd5e1;">' + escapeHtml(VENUES[def.venue].name) + '</td><td style="padding:6px;border:1px solid #cbd5e1;"><strong>' + escapeHtml(t.labelA) + '</strong> vs <strong>' + escapeHtml(t.labelB) + '</strong></td><td style="padding:6px;border:1px solid #cbd5e1;">' + escapeHtml(getMatchResultSummary(def, st, t)) + '</td></tr>');
+          parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">M' + def.num + ' (' + escapeHtml(def.round) + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">' + def.date + ' • ' + def.time + '</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(VENUES[def.venue].name) + '</td><td style="padding:5px;border:1px solid #cbd5e1;"><strong>' + escapeHtml(t.labelA) + '</strong> vs <strong>' + escapeHtml(t.labelB) + '</strong></td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(getMatchResultSummary(def, st, t)) + '</td></tr>');
         });
         parts.push('</tbody></table>');
 
         parts.push('<h4 style="margin:10px 0 6px;font-size:12px;color:#0b1933;">TBD Qualification &amp; Feeder Match Key</h4>');
-        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">TBD Label</th><th style="padding:5px;border:1px solid #cbd5e1;">Advances Into</th><th style="padding:5px;border:1px solid #cbd5e1;">Feeder Match Details</th></tr></thead><tbody>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:16px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">TBD Label</th><th style="padding:5px;border:1px solid #cbd5e1;">Advances Into</th><th style="padding:5px;border:1px solid #cbd5e1;">Feeder Match Details</th></tr></thead><tbody>');
         MATCH_DEFINITIONS.forEach(function (def) {
           [def.srcA, def.srcB].forEach(function (s) {
             if (s.type === "winner") {
               var fDef = getMatchDef(s.matchId);
               var fTeams = resolveMatchTeams(s.matchId);
-              parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">TBD (Winner ' + s.matchId + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">Match ' + def.num + ' (' + def.date + ', ' + def.time + ' at ' + escapeHtml(VENUES[def.venue].name) + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">Winner of ' + s.matchId + ': ' + escapeHtml(fTeams.shortA) + ' vs ' + escapeHtml(fTeams.shortB) + ' (' + fDef.date + ')</td></tr>');
+              parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">TBD (Winner ' + s.matchId + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">Match ' + def.num + ' (' + def.date + ', ' + def.time + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">Winner of ' + s.matchId + ': ' + escapeHtml(fTeams.shortA) + ' vs ' + escapeHtml(fTeams.shortB) + ' (' + fDef.date + ')</td></tr>');
             }
           });
         });
         parts.push('</tbody></table>');
       }
 
-      if (incCards) {
-        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;border-bottom:2px solid #0b1933;padding-bottom:4px;">2. Match Scorecards</h3>');
-        var anyCard = false;
-        MATCH_DEFINITIONS.forEach(function (def) {
-          var st = publicState.matches[def.id];
-          if (!st.winner && st.status === "upcoming") return;
-          anyCard = true;
-          var t = resolveMatchTeams(def.id);
-          parts.push('<div style="border:1px solid #cbd5e1;padding:10px;margin-bottom:10px;border-radius:6px;font-size:11px;"><strong>Match ' + def.num + ': ' + escapeHtml(t.labelA) + ' vs ' + escapeHtml(t.labelB) + '</strong> — ' + escapeHtml(getMatchResultSummary(def, st, t)) + '<br/>Innings 1: ' + st.innings1.runs + '/' + st.innings1.wickets + ' (' + escapeHtml(st.innings1.overs) + ' ov) | Innings 2: ' + st.innings2.runs + '/' + st.innings2.wickets + ' (' + escapeHtml(st.innings2.overs) + ' ov)</div>');
+      function addBracketSection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Tournament Knockout Bracket Summary</h3>');
+        var rounds = [
+          { title: "Round 1 — Preliminary", ids: ["M1", "M2", "M3"] },
+          { title: "Round 2 — Pre-Quarter Finals", ids: ["M4", "M5", "M6", "M7", "M8", "M9", "M10", "M11"] },
+          { title: "Round 3 — Quarter Finals", ids: ["M12", "M13", "M14", "M15"] },
+          { title: "Round 4 — Semi Finals", ids: ["M16", "M17"] },
+          { title: "GRAND FINAL", ids: ["M18"] }
+        ];
+        rounds.forEach(function (r) {
+          parts.push('<div style="margin-bottom:10px;"><div style="font-size:11px;font-weight:800;background:#f1f5f9;padding:4px 8px;border-left:4px solid #0b1933;">' + r.title + '</div>');
+          parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;"><tbody>');
+          r.ids.forEach(function (mid) {
+            var d = getMatchDef(mid), st = publicState.matches[mid], t = resolveMatchTeams(mid);
+            var winTeam = st.winner ? getTeamById(st.winner) : null;
+            parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;width:14%;font-weight:bold;">M' + d.num + ' • ' + d.date + '</td><td style="padding:5px;border:1px solid #cbd5e1;width:51%;">' + escapeHtml(t.labelA) + ' (' + getInningsScoreDisplay(st, "A") + ') <strong>vs</strong> ' + escapeHtml(t.labelB) + ' (' + getInningsScoreDisplay(st, "B") + ')</td><td style="padding:5px;border:1px solid #cbd5e1;width:35%;font-weight:bold;color:#065f46;">' + (winTeam ? 'Winner: ' + escapeHtml(winTeam.name) : escapeHtml(getMatchResultSummary(d, st, t))) + '</td></tr>');
+          });
+          parts.push('</tbody></table></div>');
         });
-        if (!anyCard) parts.push('<p style="font-size:11px;color:#64748b;">No matches started or completed yet.</p>');
       }
 
-      if (incStats) {
-        var lb = computeLeaderboards();
-        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;border-bottom:2px solid #0b1933;padding-bottom:4px;">3. Tournament Cap Leaders</h3>');
-        parts.push('<p style="font-size:11px;"><strong>Orange Cap (Top Batters):</strong> ' + (lb.topBat.slice(0, 8).map(function (b) { return escapeHtml(b.name) + ' (' + b.runs + ')'; }).join(", ") || "None recorded") + '</p>');
-        parts.push('<p style="font-size:11px;"><strong>Purple Cap (Top Bowlers):</strong> ' + (lb.topBowl.slice(0, 8).map(function (bw) { return escapeHtml(bw.name) + ' (' + bw.wickets + 'W)'; }).join(", ") || "None recorded") + '</p>');
+      function addSquadsSection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">All 19 Participating Colleges — Official Playing XI Rosters</h3>');
+        parts.push('<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">');
+        TEAMS.forEach(function (t) {
+          var sq = publicState.squads[t.id] || createDefaultSquad();
+          parts.push('<div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;font-size:10px;page-break-inside:avoid;">');
+          parts.push('<div style="font-weight:800;color:#0b1933;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:4px;">#' + t.id + ' ' + escapeHtml(t.name) + ' (Pool ' + t.pool + ')</div>');
+          parts.push('<ol style="margin:0;padding-left:16px;line-height:1.45;">' + sq.slice(0, 11).map(function (p) { return '<li>' + escapeHtml(p) + '</li>'; }).join("") + '</ol>');
+          if (sq.length > 11) {
+            parts.push('<div style="margin-top:4px;color:#475569;"><strong>Subs:</strong> ' + sq.slice(11).map(escapeHtml).join(", ") + '</div>');
+          }
+          parts.push('</div>');
+        });
+        parts.push('</div>');
       }
 
-      if (incFees) {
-        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;border-bottom:2px solid #0b1933;padding-bottom:4px;">4. Confidential Entry Fee Ledger</h3>');
-        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">#</th><th style="padding:5px;border:1px solid #cbd5e1;">College</th><th style="padding:5px;border:1px solid #cbd5e1;">Paid (₹)</th><th style="padding:5px;border:1px solid #cbd5e1;">Receipt</th></tr></thead><tbody>');
+      function addStatsSection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Tournament Statistics &amp; Leaderboards</h3>');
+        parts.push('<h4 style="font-size:11px;margin:6px 0;">Top Run Scorers (Orange Cap)</h4>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:10px;"><thead><tr style="background:#f1f5f9;"><th style="padding:4px;border:1px solid #cbd5e1;">#</th><th style="padding:4px;border:1px solid #cbd5e1;">Batter</th><th style="padding:4px;border:1px solid #cbd5e1;">College</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Runs</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Balls</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">4s/6s</th></tr></thead><tbody>');
+        if (lb.topBat.length) {
+          lb.topBat.slice(0, 15).forEach(function (b, i) {
+            parts.push('<tr><td style="padding:4px;border:1px solid #cbd5e1;">' + (i + 1) + '</td><td style="padding:4px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(b.name) + '</td><td style="padding:4px;border:1px solid #cbd5e1;">' + escapeHtml(b.team) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">' + b.runs + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + b.balls + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + b.fours + '/' + b.sixes + '</td></tr>');
+          });
+        } else parts.push('<tr><td colspan="6" style="padding:5px;border:1px solid #cbd5e1;color:#64748b;">No batting stats recorded yet.</td></tr>');
+        parts.push('</tbody></table>');
+
+        parts.push('<h4 style="font-size:11px;margin:6px 0;">Top Wicket Takers (Purple Cap)</h4>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-bottom:10px;"><thead><tr style="background:#f1f5f9;"><th style="padding:4px;border:1px solid #cbd5e1;">#</th><th style="padding:4px;border:1px solid #cbd5e1;">Bowler</th><th style="padding:4px;border:1px solid #cbd5e1;">College</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Wkts</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Overs</th><th style="padding:4px;border:1px solid #cbd5e1;text-align:right;">Runs</th></tr></thead><tbody>');
+        if (lb.topBowl.length) {
+          lb.topBowl.slice(0, 15).forEach(function (bw, i) {
+            parts.push('<tr><td style="padding:4px;border:1px solid #cbd5e1;">' + (i + 1) + '</td><td style="padding:4px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(bw.name) + '</td><td style="padding:4px;border:1px solid #cbd5e1;">' + escapeHtml(bw.team) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">' + bw.wickets + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + formatBallsToOvers(bw.balls) + '</td><td style="padding:4px;border:1px solid #cbd5e1;text-align:right;">' + bw.runs + '</td></tr>');
+          });
+        } else parts.push('<tr><td colspan="6" style="padding:5px;border:1px solid #cbd5e1;color:#64748b;">No bowling stats recorded yet.</td></tr>');
+        parts.push('</tbody></table>');
+      }
+
+      function addFeesSection() {
+        var totalPaid = 0;
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Confidential Team Entry &amp; Fee Ledger</h3>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">#</th><th style="padding:5px;border:1px solid #cbd5e1;">College Name</th><th style="padding:5px;border:1px solid #cbd5e1;">Pool</th><th style="padding:5px;border:1px solid #cbd5e1;text-align:right;">Paid (₹)</th><th style="padding:5px;border:1px solid #cbd5e1;">Receipt #</th><th style="padding:5px;border:1px solid #cbd5e1;">Status</th></tr></thead><tbody>');
         TEAMS.forEach(function (t) {
           var rec = feeState.payments[t.id] || { paid: 0, receipt: "" };
-          parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;">' + t.id + '</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(t.name) + '</td><td style="padding:5px;border:1px solid #cbd5e1;">₹' + (Number(rec.paid) || 0) + '</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(rec.receipt || "—") + '</td></tr>');
+          var paid = Number(rec.paid) || 0;
+          totalPaid += paid;
+          var status = paid >= t.feeDue ? "PAID" : "PENDING";
+          parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;">' + t.id + '</td><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(t.name) + '</td><td style="padding:5px;border:1px solid #cbd5e1;">Pool ' + t.pool + '</td><td style="padding:5px;border:1px solid #cbd5e1;text-align:right;">₹' + paid + '</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(rec.receipt || "—") + '</td><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">' + status + '</td></tr>');
+        });
+        parts.push('<tr style="background:#f8fafc;font-weight:800;"><td colspan="3" style="padding:6px;border:1px solid #cbd5e1;text-align:right;">TOTAL COLLECTED</td><td style="padding:6px;border:1px solid #cbd5e1;text-align:right;">₹' + totalPaid.toLocaleString("en-IN") + '</td><td colspan="2" style="padding:6px;border:1px solid #cbd5e1;"></td></tr>');
+        parts.push('</tbody></table>');
+      }
+
+      function addVenueDutySection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Venue-Wise &amp; Day-Wise Ground Duty Schedule</h3>');
+        ["SBN", "ARAVALI", "SML"].forEach(function (vCode) {
+          var v = VENUES[vCode];
+          var vMatches = MATCH_DEFINITIONS.filter(function (d) { return d.venue === vCode; });
+          parts.push('<div style="margin-bottom:12px;"><div style="background:#0b1933;color:#fff;padding:6px 10px;font-size:11px;font-weight:bold;">🏟️ ' + escapeHtml(v.fullName) + ' &nbsp;|&nbsp; Ground Coordinator Contact: ' + v.contact + '</div>');
+          parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">Date &amp; Time</th><th style="padding:5px;border:1px solid #cbd5e1;">Match</th><th style="padding:5px;border:1px solid #cbd5e1;">Teams</th><th style="padding:5px;border:1px solid #cbd5e1;">Umpires / Ground Sign</th></tr></thead><tbody>');
+          vMatches.forEach(function (d) {
+            var t = resolveMatchTeams(d.id);
+            parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">' + d.date + ' • ' + d.time + '</td><td style="padding:5px;border:1px solid #cbd5e1;">M' + d.num + ' (' + escapeHtml(d.round) + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(t.labelA) + ' vs ' + escapeHtml(t.labelB) + '</td><td style="padding:5px;border:1px solid #cbd5e1;width:22%;"></td></tr>');
+          });
+          parts.push('</tbody></table></div>');
+        });
+      }
+
+      function addAwardsSection() {
+        var finalSt = publicState.matches["M18"];
+        var finalTeams = resolveMatchTeams("M18");
+        var champ = finalSt && finalSt.winner ? getTeamById(finalSt.winner) : null;
+        var runnerUp = (champ && finalTeams.teamA && finalTeams.teamB) ? (champ.id === finalTeams.teamA.id ? finalTeams.teamB : finalTeams.teamA) : null;
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">Player of the Match &amp; Closing Ceremony Awards Summary</h3>');
+        parts.push('<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;font-size:11px;">');
+        parts.push('<div style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;"><strong>🏆 Tournament Champion:</strong> ' + (champ ? escapeHtml(champ.name) : "TBD (Final M18)") + '</div>');
+        parts.push('<div style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;"><strong>🥈 Runner-Up:</strong> ' + (runnerUp ? escapeHtml(runnerUp.name) : "TBD (Final M18)") + '</div>');
+        parts.push('<div style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;"><strong>🧢 Orange Cap (Best Batter):</strong> ' + (lb.topBat[0] ? escapeHtml(lb.topBat[0].name) + ' (' + lb.topBat[0].runs + ' runs, ' + escapeHtml(lb.topBat[0].team) + ')' : "Pending") + '</div>');
+        parts.push('<div style="border:1px solid #cbd5e1;padding:8px;border-radius:6px;"><strong>🧢 Purple Cap (Best Bowler):</strong> ' + (lb.topBowl[0] ? escapeHtml(lb.topBowl[0].name) + ' (' + lb.topBowl[0].wickets + ' wkts, ' + escapeHtml(lb.topBowl[0].team) + ')' : "Pending") + '</div>');
+        parts.push('</div>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:10px;"><thead><tr style="background:#f1f5f9;"><th style="padding:5px;border:1px solid #cbd5e1;">Match</th><th style="padding:5px;border:1px solid #cbd5e1;">Fixture</th><th style="padding:5px;border:1px solid #cbd5e1;">Player of the Match</th></tr></thead><tbody>');
+        MATCH_DEFINITIONS.forEach(function (d) {
+          var st = publicState.matches[d.id], t = resolveMatchTeams(d.id);
+          parts.push('<tr><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">M' + d.num + ' (' + d.date + ')</td><td style="padding:5px;border:1px solid #cbd5e1;">' + escapeHtml(t.shortA) + ' vs ' + escapeHtml(t.shortB) + '</td><td style="padding:5px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(st.pom || "—") + '</td></tr>');
         });
         parts.push('</tbody></table>');
+      }
+
+      function addSelectionTrialSection() {
+        parts.push('<h3 style="margin:14px 0 8px;font-size:13px;color:#0b1933;border-bottom:1.5px solid #cbd5e1;padding-bottom:4px;">PDUSU University Selection Trial Shortlist (24 Dec 2026 • 8:00 AM • SBN PG College)</h3>');
+        parts.push('<p style="font-size:10px;color:#475569;margin-bottom:8px;">Auto-compiled performance merit list from tournament scorecards for the University Selection Committee.</p>');
+        addStatsSection();
+        parts.push('<div style="margin-top:26px;display:flex;justify-content:space-between;font-size:11px;font-weight:bold;"><span>Selector 1 Sign: ___________________</span><span>Selector 2 Sign: ___________________</span><span>Convener / Organizing Secy: ___________________</span></div>');
+      }
+
+      if (section === "schedule") addScheduleSection();
+      else if (section === "bracket") addBracketSection();
+      else if (section === "squads") addSquadsSection();
+      else if (section === "stats") addStatsSection();
+      else if (section === "fees") addFeesSection();
+      else if (section === "venue_duty") addVenueDutySection();
+      else if (section === "awards") addAwardsSection();
+      else if (section === "selection_trial") addSelectionTrialSection();
+      else if (section === "single_match") {
+        var mid = document.getElementById("print-match-select").value || "M1";
+        parts.push(buildSingleMatchPrintHTML(getMatchDef(mid)));
+        parts.push('<div style="margin-top:28px;display:flex;justify-content:space-between;font-size:11px;font-weight:bold;"><span>Umpire 1: _______________</span><span>Umpire 2: _______________</span><span>Captain A: _______________</span><span>Captain B: _______________</span></div>');
+      } else if (section === "complete") {
+        addScheduleSection();
+        addBracketSection();
+        addStatsSection();
+        addAwardsSection();
+        addFeesSection();
       }
 
       parts.push('</div>');
@@ -2751,19 +3247,34 @@
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url;
-        a.download = "PDUSU_Cricket_2026_Report.html";
+        a.download = "PDUSU_Cricket_2026_" + section + ".html";
         a.click();
         URL.revokeObjectURL(url);
         window.closePrintModal();
       } else {
-        var w = window.open("", "_blank");
-        if (w) {
-          w.document.open();
-          w.document.write(docStart + bodyMarkup + "<" + "script>window.onload=function(){window.print();};<" + "/script>" + docEnd);
-          w.document.close();
-        } else {
-          showToast("Popup blocked — use Download Report (.html) instead", "warn");
-        }
+        // Popup-free hidden iframe printing (works reliably in Firefox & Chrome)
+        var oldFrame = document.getElementById("pdusu-print-frame");
+        if (oldFrame && oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
+
+        var iframe = document.createElement("iframe");
+        iframe.id = "pdusu-print-frame";
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+        document.body.appendChild(iframe);
+
+        var doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(docStart + bodyMarkup + docEnd);
+        doc.close();
+
+        setTimeout(function () {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        }, 300);
         window.closePrintModal();
       }
     };
