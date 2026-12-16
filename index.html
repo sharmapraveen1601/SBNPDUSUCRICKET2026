@@ -55,12 +55,13 @@
       pointer-events: none;
       z-index: 30;
       overflow: hidden;
-      opacity: 0.045;
+      opacity: 0.08;
     }
     body.public-protected #view-only-watermark { display: block !important; }
-    body.public-protected.privacy-blur #app-shell {
-      filter: blur(16px) brightness(0.75);
-      transition: filter 0.12s ease;
+    body.public-protected.privacy-blur #app-shell,
+    body.public-protected.capture-active #app-shell {
+      visibility: hidden !important;
+      opacity: 0 !important;
     }
     body.public-protected.privacy-blur #privacy-blur-overlay { display: flex !important; }
 
@@ -71,16 +72,24 @@
     .live-dot { animation: pulseDot 1.3s infinite ease-in-out; }
 
     @media print {
-      body.public-protected * { display: none !important; }
+      body.public-protected > *:not(#capture-flash-shield) { display: none !important; }
+      body.public-protected #capture-flash-shield {
+        display: flex !important;
+        position: fixed !important;
+        inset: 0 !important;
+        background: #071124 !important;
+        color: #ffffff !important;
+      }
       body.public-protected::before {
-        content: "ACCESS RESTRICTED: PRINTING & PDF EXPORT DISABLED IN PUBLIC VIEW-ONLY MODE. AUTHORIZED ORGANIZERS ONLY.";
+        content: "ACCESS RESTRICTED: PRINTING & SCREENSHOTS ARE DISABLED IN PUBLIC VIEW-ONLY MODE. AUTHORIZED ORGANIZERS ONLY.";
         display: block !important;
         padding: 48px 24px;
         text-align: center;
         font-family: Inter, Arial, sans-serif;
         font-size: 16px;
-        font-weight: 800;
-        color: #991b1b;
+        font-weight: 900;
+        color: #ffffff;
+        background: #991b1b;
       }
       body:not(.public-protected) .no-print { display: none !important; }
     }
@@ -973,7 +982,57 @@
       document.body.classList.remove("privacy-blur");
     };
 
-    // Public View-Only Protection Listeners
+    // Public View-Only Screenshot & Print Protection Listeners
+    function triggerCaptureShield(msg) {
+      document.body.classList.add("capture-active");
+      var shield = document.getElementById("capture-flash-shield");
+      if (shield) {
+        shield.classList.remove("hidden");
+        shield.classList.add("flex");
+      }
+      if (msg) showToast(msg, "warn");
+      setTimeout(function () {
+        document.body.classList.remove("capture-active");
+        if (shield) {
+          shield.classList.add("hidden");
+          shield.classList.remove("flex");
+        }
+      }, 1600);
+    }
+
+    var nativePrintFn = window.print ? window.print.bind(window) : null;
+    window.print = function () {
+      if (!isScorer()) {
+        if (window.closePrintModal) window.closePrintModal();
+        triggerCaptureShield("Printing & PDF export are not allowed in Public View-Only mode");
+        return;
+      }
+      if (nativePrintFn) nativePrintFn();
+    };
+
+    window.addEventListener("beforeprint", function () {
+      if (!isScorer()) {
+        if (window.closePrintModal) window.closePrintModal();
+        document.body.classList.add("capture-active");
+        var shield = document.getElementById("capture-flash-shield");
+        if (shield) {
+          shield.classList.remove("hidden");
+          shield.classList.add("flex");
+        }
+      }
+    });
+
+    window.addEventListener("afterprint", function () {
+      if (!isScorer()) {
+        document.body.classList.remove("capture-active");
+        var shield = document.getElementById("capture-flash-shield");
+        if (shield) {
+          shield.classList.add("hidden");
+          shield.classList.remove("flex");
+        }
+      }
+    });
+
     document.addEventListener("contextmenu", function (e) {
       if (!isScorer()) {
         e.preventDefault();
@@ -986,30 +1045,42 @@
         showToast("Copying disabled in Public View-Only mode", "warn");
       }
     });
-    document.addEventListener("keydown", function (e) {
+    function handleCaptureKeys(e, isKeyUp) {
       if (isScorer()) return;
       var k = (e.key || "").toLowerCase();
       if (e.key === "PrintScreen" || e.keyCode === 44) {
-        var shield = document.getElementById("capture-flash-shield");
-        if (shield) {
-          shield.classList.remove("hidden");
-          shield.classList.add("flex");
-          setTimeout(function () { shield.classList.add("hidden"); shield.classList.remove("flex"); }, 1400);
-        }
-        showToast("Screenshots are restricted in Public View-Only mode", "warn");
+        if (!isKeyUp) e.preventDefault();
+        triggerCaptureShield("Screenshots are not allowed in Public View-Only mode");
+        return;
       }
-      if ((e.ctrlKey || e.metaKey) && (k === "p" || k === "s" || k === "c" || k === "u")) {
+      if ((e.ctrlKey || e.metaKey) && k === "p") {
         e.preventDefault();
-        showToast("Print / Export disabled in Public View-Only mode", "warn");
+        if (window.closePrintModal) window.closePrintModal();
+        triggerCaptureShield("Print out is not allowed in Public View-Only mode");
+        return;
       }
-      if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === "s" || k === "i" || k === "3" || k === "4" || k === "5"))) {
+      if ((e.ctrlKey || e.metaKey) && (k === "s" || k === "c" || k === "u")) {
         e.preventDefault();
-        showToast("Screen capture & inspection restricted in Public mode", "warn");
+        showToast("Saving / copying is restricted in Public View-Only mode", "warn");
+        return;
       }
-    });
+      if (e.key === "Meta" || e.key === "OS" || (e.metaKey && e.shiftKey)) {
+        document.body.classList.add("privacy-blur");
+        return;
+      }
+      if (e.key === "F12" || ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === "s" || k === "i" || k === "j" || k === "c" || k === "3" || k === "4" || k === "5"))) {
+        e.preventDefault();
+        triggerCaptureShield("Screen capture & inspection are not allowed in Public View-Only mode");
+      }
+    }
+    document.addEventListener("keydown", function (e) { handleCaptureKeys(e, false); });
+    document.addEventListener("keyup", function (e) { handleCaptureKeys(e, true); });
     document.addEventListener("visibilitychange", function () {
       if (!isScorer() && document.hidden) document.body.classList.add("privacy-blur");
       else if (!document.hidden) document.body.classList.remove("privacy-blur");
+    });
+    window.addEventListener("blur", function () {
+      if (!isScorer()) document.body.classList.add("privacy-blur");
     });
 
     function loadLocalData() {
