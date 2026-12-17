@@ -199,12 +199,12 @@
     <nav class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
-          <button id="tab-live" type="button" data-tab="live" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer bg-navy-900 text-white shadow-sm">🔴 Live Match Center</button>
-          <button id="tab-bracket" type="button" data-tab="bracket" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">🏆 Knockout Bracket</button>
-          <button id="tab-schedule" type="button" data-tab="schedule" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📅 Schedule &amp; Results</button>
-          <button id="tab-squads" type="button" data-tab="squads" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">👥 Teams &amp; Playing XI</button>
-          <button id="tab-stats" type="button" data-tab="stats" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📊 Stats &amp; Leaderboards</button>
-          <button id="tab-fees" type="button" data-tab="fees" class="scorer-only hidden nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">💰 Fee &amp; Walkover Ledger</button>
+          <button id="tab-live" type="button" data-tab="live" onclick="window.switchTab('live')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer bg-navy-900 text-white shadow-sm">🔴 Live Match Center</button>
+          <button id="tab-bracket" type="button" data-tab="bracket" onclick="window.switchTab('bracket')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">🏆 Knockout Bracket</button>
+          <button id="tab-schedule" type="button" data-tab="schedule" onclick="window.switchTab('schedule')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📅 Schedule &amp; Results</button>
+          <button id="tab-squads" type="button" data-tab="squads" onclick="window.switchTab('squads')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">👥 Teams &amp; Playing XI</button>
+          <button id="tab-stats" type="button" data-tab="stats" onclick="window.switchTab('stats')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📊 Stats &amp; Leaderboards</button>
+          <button id="tab-fees" type="button" data-tab="fees" onclick="window.switchTab('fees')" class="scorer-only hidden nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">💰 Fee &amp; Walkover Ledger</button>
         </div>
         <div class="text-[11px] font-semibold text-slate-500 hidden xl:block">
           ⏰ Report 30 Mins Before Match • Selection Trial: 24 Dec 2026, 8:00 AM at SBN PG College, SMPR
@@ -496,46 +496,18 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 5: ADMIN RESET CONFIRMATION (PARTICULAR MATCH OR ALL DATA)      -->
+  <!-- MODAL 5: ADMIN RESET CONFIRMATION                                     -->
   <!-- ===================================================================== -->
   <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-rose-700">⚠️ Reset Tournament Data</h3>
-        <button type="button" onclick="window.closeResetModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">✕</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold">
-        <button type="button" id="reset-mode-single-btn" onclick="window.setResetMode('single')" class="py-2 rounded-lg bg-navy-900 text-white cursor-pointer">
-          🎯 Particular Match
-        </button>
-        <button type="button" id="reset-mode-all-btn" onclick="window.setResetMode('all')" class="py-2 rounded-lg text-slate-700 hover:text-navy-900 cursor-pointer">
-          🧨 All Tournament Data
-        </button>
-      </div>
-
-      <div id="reset-single-panel" class="space-y-2.5">
-        <label for="reset-match-select" class="block text-xs font-bold text-slate-700">Select Match to Reset</label>
-        <select id="reset-match-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-navy-900"></select>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          Resets only the selected match's status, toss, winner, Player of the Match, innings totals, batting/bowling scorecards, ball-by-ball log, and revision history back to default. An automatic safety snapshot is saved first.
-        </p>
-      </div>
-
-      <div id="reset-all-panel" class="hidden space-y-2">
-        <p class="text-xs text-slate-600 leading-relaxed">
-          This resets <strong>all 18 matches</strong>, ball-by-ball logs, custom Playing XI rosters, and fee records back to defaults. An automatic safety snapshot is saved first.
-        </p>
-      </div>
-
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Type <strong>RESET</strong> to confirm</label>
-        <input id="reset-confirm-input" type="text" placeholder="Type RESET to confirm" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold uppercase" />
-      </div>
-
+      <h3 class="text-lg font-black text-rose-700">⚠️ Reset All Tournament Data</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        This resets all match scores, ball-by-ball logs, custom Playing XI rosters, and fee records back to defaults. An automatic safety snapshot is saved first. Type <strong>RESET</strong> below to confirm.
+      </p>
+      <input id="reset-confirm-input" type="text" placeholder="Type RESET to confirm" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-bold uppercase" />
       <div class="flex gap-2">
         <button type="button" onclick="window.closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Cancel</button>
-        <button type="button" id="reset-confirm-action-btn" onclick="window.confirmResetAction()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Reset Selected Match</button>
+        <button type="button" onclick="window.confirmResetAll()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Confirm Reset</button>
       </div>
     </div>
   </div>
@@ -545,6 +517,22 @@
   <!-- ===================================================================== -->
   <div id="match-outcome-modal" class="hidden fixed inset-0 z-[75] bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div id="match-outcome-modal-card" class="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-4"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: MANUAL KNOCKOUT FIXTURE EDITOR (TEAMS, DATE, TIME & PLACE)   -->
+  <!-- ===================================================================== -->
+  <div id="fixture-edit-modal" class="hidden fixed inset-0 z-[70] bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-4">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span id="fixture-modal-badge" class="text-[11px] font-black uppercase tracking-wider text-amber-300">MATCH 1</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">✏️ Edit Match Fixture (Teams, Date, Time &amp; Place)</h3>
+        </div>
+        <button type="button" onclick="window.closeFixtureEditModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="fixture-edit-body" class="p-5 space-y-4 text-xs"></div>
+    </div>
   </div>
 
   <!-- ===================================================================== -->
@@ -787,7 +775,7 @@
       for (var j = 0; j < TEAMS.length; j++) {
         squads[TEAMS[j].id] = createDefaultSquad();
       }
-      return { teams: TEAMS, matches: matches, squads: squads, updatedAt: new Date().toISOString() };
+      return { teams: TEAMS, matches: matches, squads: squads, fixtureOverrides: {}, updatedAt: new Date().toISOString() };
     }
 
     function normalizeInnings(raw, defaultBat, defaultBowl) {
@@ -828,17 +816,44 @@
         var tid = TEAMS[j].id;
         state.squads[tid] = (Array.isArray(rawSquads[tid]) && rawSquads[tid].length) ? rawSquads[tid] : createDefaultSquad();
       }
+      state.fixtureOverrides = (raw.fixtureOverrides && typeof raw.fixtureOverrides === "object") ? raw.fixtureOverrides : {};
       return state;
     }
 
     var publicState = createDefaultPublicState();
     var feeState = { payments: {} };
 
-    function getMatchDef(matchId) {
+    function getBaseMatchDef(matchId) {
       for (var i = 0; i < MATCH_DEFINITIONS.length; i++) {
         if (MATCH_DEFINITIONS[i].id === matchId) return MATCH_DEFINITIONS[i];
       }
       return MATCH_DEFINITIONS[0];
+    }
+
+    function getMatchDef(matchId) {
+      var base = getBaseMatchDef(matchId);
+      var ov = (publicState && publicState.fixtureOverrides && publicState.fixtureOverrides[base.id]) || null;
+      if (!ov) return base;
+      return Object.assign({}, base, {
+        date: ov.date || base.date,
+        time: ov.time || base.time,
+        venue: ov.venue || base.venue,
+        customPlace: ov.customPlace || ""
+      });
+    }
+
+    function getMatchVenueInfo(def) {
+      var baseVenue = VENUES[def.venue] || VENUES.SBN;
+      if (def.customPlace) {
+        return {
+          code: def.venue || "CUSTOM",
+          name: def.customPlace,
+          fullName: def.customPlace,
+          contact: baseVenue.contact,
+          badgeClass: "bg-purple-100 text-purple-800 border-purple-200"
+        };
+      }
+      return baseVenue;
     }
 
     function getTeamById(id) {
@@ -849,10 +864,16 @@
       return null;
     }
 
-    // Explicitly displays "TBD (Winner M#)" for every undecided feeder slot
+    // Explicitly displays "TBD (Winner M#)" for every undecided feeder slot (supports manual team override)
     function resolveMatchTeams(matchId) {
       var def = getMatchDef(matchId);
-      function resolveSlot(src) {
+      var ov = (publicState && publicState.fixtureOverrides && publicState.fixtureOverrides[def.id]) || null;
+
+      function resolveSlot(src, manualTeamId) {
+        if (manualTeamId) {
+          var mt = getTeamById(manualTeamId);
+          if (mt) return { team: mt, label: "#" + mt.id + " " + mt.name, shortLabel: mt.name, isTbd: false };
+        }
         if (src.type === "team") {
           var t = getTeamById(src.id);
           return { team: t, label: t ? ("#" + t.id + " " + t.name) : "TBD", shortLabel: t ? t.name : "TBD", isTbd: false };
@@ -871,8 +892,8 @@
           feederId: src.matchId
         };
       }
-      var a = resolveSlot(def.srcA);
-      var b = resolveSlot(def.srcB);
+      var a = resolveSlot(def.srcA, ov && ov.teamAId ? ov.teamAId : "");
+      var b = resolveSlot(def.srcB, ov && ov.teamBId ? ov.teamBId : "");
       return {
         teamA: a.team, teamB: b.team,
         labelA: a.label, labelB: b.label,
@@ -1122,22 +1143,12 @@
     document.addEventListener("touchend", function (e) {
       activeTouchPointers = (e.touches && e.touches.length) ? e.touches.length : 0;
     }, { passive: true });
-    document.addEventListener("touchcancel", function () {
-      activeTouchPointers = 0;
-      if (!isScorer()) document.body.classList.add("privacy-blur");
-    }, { passive: true });
     window.addEventListener("pagehide", function () {
       if (!isScorer()) document.body.classList.add("privacy-blur");
-    });
-    window.addEventListener("pageshow", function (e) {
-      if (!isScorer() && e.persisted) document.body.classList.add("privacy-blur");
     });
     document.addEventListener("visibilitychange", function () {
       if (!isScorer() && document.hidden) document.body.classList.add("privacy-blur");
       else if (!document.hidden) document.body.classList.remove("privacy-blur");
-    });
-    window.addEventListener("blur", function () {
-      if (!isScorer()) document.body.classList.add("privacy-blur");
     });
 
     function loadLocalData() {
@@ -1363,7 +1374,8 @@
       if (!filtered.length) {
         strip.innerHTML = '<div class="text-xs text-slate-500 py-4 px-2 font-semibold">No matches match this filter right now.</div>';
       } else {
-        strip.innerHTML = filtered.map(function (def) {
+        strip.innerHTML = filtered.map(function (baseDef) {
+          var def = getMatchDef(baseDef.id);
           var st = publicState.matches[def.id];
           var teams = resolveMatchTeams(def.id);
           var isSel = def.id === selectedHeroMatchId;
@@ -1411,7 +1423,7 @@
       var def = getMatchDef(selectedHeroMatchId);
       var st = publicState.matches[def.id];
       var teams = resolveMatchTeams(def.id);
-      var venue = VENUES[def.venue];
+      var venue = getMatchVenueInfo(def);
       var inn1 = normalizeInnings(st.innings1, "A", "B");
       var inn2 = normalizeInnings(st.innings2, "B", "A");
       var hasInn2 = (inn2.runs > 0 || inn2.wickets > 0 || inn2.legalBalls > 0 || inn2.batting.length > 0);
@@ -1793,11 +1805,14 @@
                     '<span>' + getInningsScoreDisplay(st, "B") + '</span>' +
                   '</div>' +
                 '</div>' +
-                '<div class="px-2.5 py-1.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[10px]">' +
-                  '<span class="font-bold text-slate-500">🏟️ ' + VENUES[def.venue].name + '</span>' +
+                '<div class="px-2.5 py-1.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px]">' +
+                  '<span class="font-bold text-slate-500 truncate">🏟️ ' + escapeHtml(getMatchVenueInfo(def).name) + '</span>' +
                   (isScorer()
-                    ? '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold text-navy-900 hover:underline cursor-pointer">Update</button>'
-                    : '<button type="button" onclick="window.selectHeroMatch(\'' + mid + '\'); window.switchTab(\'live\');" class="font-bold text-saffron-600 hover:underline cursor-pointer">View</button>') +
+                    ? '<div class="flex items-center gap-2 shrink-0">' +
+                        '<button type="button" onclick="window.openFixtureEditModal(\'' + mid + '\')" class="font-extrabold text-saffron-600 hover:underline cursor-pointer" title="Change Teams, Date, Time or Place">✏️ Edit</button>' +
+                        '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold text-navy-900 hover:underline cursor-pointer">Score</button>' +
+                      '</div>'
+                    : '<button type="button" onclick="window.selectHeroMatch(\'' + mid + '\'); window.switchTab(\'live\');" class="font-bold text-saffron-600 hover:underline cursor-pointer shrink-0">View</button>') +
                 '</div>' +
               '</div>';
             }).join("") +
@@ -1805,6 +1820,142 @@
         }).join("") +
       '</div>';
     }
+
+
+    var activeFixtureEditId = null;
+
+    window.openFixtureEditModal = function (matchId) {
+      if (!isScorer()) {
+        showToast("Sign in as Data Entry or Admin to edit fixtures", "warn");
+        return;
+      }
+      activeFixtureEditId = matchId;
+      var def = getMatchDef(matchId);
+      var base = getBaseMatchDef(matchId);
+      var ov = (publicState.fixtureOverrides && publicState.fixtureOverrides[matchId]) || {};
+
+      var badge = document.getElementById("fixture-modal-badge");
+      if (badge) badge.textContent = "MATCH " + def.num + " • " + def.round;
+
+      var teamOpts = TEAMS.map(function (t) {
+        return '<option value="' + t.id + '">#' + t.id + ' ' + escapeHtml(t.name) + ' (Pool ' + t.pool + ')</option>';
+      }).join("");
+
+      var defaultLabelA = base.srcA.type === "team" ? ("Auto: #" + base.srcA.id + " " + (getTeamById(base.srcA.id) ? getTeamById(base.srcA.id).name : "")) : ("Auto: Winner of " + base.srcA.matchId);
+      var defaultLabelB = base.srcB.type === "team" ? ("Auto: #" + base.srcB.id + " " + (getTeamById(base.srcB.id) ? getTeamById(base.srcB.id).name : "")) : ("Auto: Winner of " + base.srcB.matchId);
+
+      var body = document.getElementById("fixture-edit-body");
+      if (body) {
+        body.innerHTML =
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">Team A (Slot 1)</label>' +
+              '<select id="fix-team-a" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-navy-900">' +
+                '<option value="">' + escapeHtml(defaultLabelA) + '</option>' +
+                teamOpts +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">Team B (Slot 2)</label>' +
+              '<select id="fix-team-b" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-navy-900">' +
+                '<option value="">' + escapeHtml(defaultLabelB) + '</option>' +
+                teamOpts +
+              '</select>' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">📅 Match Date (e.g. 20/12/26)</label>' +
+              '<input id="fix-date" type="text" value="' + escapeHtml(def.date) + '" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-navy-900" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">⏰ Match Time (e.g. 9:00 AM)</label>' +
+              '<input id="fix-time" type="text" value="' + escapeHtml(def.time) + '" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-navy-900" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">🏟️ Official Venue</label>' +
+              '<select id="fix-venue" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-navy-900">' +
+                '<option value="SBN"' + (def.venue === "SBN" ? ' selected' : '') + '>SBN PG College, SMPR</option>' +
+                '<option value="ARAVALI"' + (def.venue === "ARAVALI" ? ' selected' : '') + '>Aravali PG College, NKT</option>' +
+                '<option value="SML"' + (def.venue === "SML" ? ' selected' : '') + '>SML PG College, JJN</option>' +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">📍 Custom Place / Ground (Optional)</label>' +
+              '<input id="fix-custom-place" type="text" value="' + escapeHtml(def.customPlace || "") + '" placeholder="Leave blank to use Official Venue" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">' +
+            '<button type="button" onclick="window.resetSingleFixtureOverride()" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">↺ Reset to Default</button>' +
+            '<div class="flex gap-2">' +
+              '<button type="button" onclick="window.closeFixtureEditModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Cancel</button>' +
+              '<button type="button" onclick="window.saveFixtureEditModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">💾 Save Fixture</button>' +
+            '</div>' +
+          '</div>';
+
+        var selA = document.getElementById("fix-team-a");
+        var selB = document.getElementById("fix-team-b");
+        if (selA && ov.teamAId) selA.value = String(ov.teamAId);
+        if (selB && ov.teamBId) selB.value = String(ov.teamBId);
+      }
+
+      var modal = document.getElementById("fixture-edit-modal");
+      if (modal) modal.classList.remove("hidden");
+    };
+
+    window.closeFixtureEditModal = function () {
+      var modal = document.getElementById("fixture-edit-modal");
+      if (modal) modal.classList.add("hidden");
+      activeFixtureEditId = null;
+    };
+
+    window.saveFixtureEditModal = function () {
+      if (!isScorer() || !activeFixtureEditId) return;
+      if (!publicState.fixtureOverrides) publicState.fixtureOverrides = {};
+
+      var teamAId = (document.getElementById("fix-team-a").value || "").trim();
+      var teamBId = (document.getElementById("fix-team-b").value || "").trim();
+      var dateVal = (document.getElementById("fix-date").value || "").trim();
+      var timeVal = (document.getElementById("fix-time").value || "").trim();
+      var venueVal = document.getElementById("fix-venue").value || "SBN";
+      var customPlace = (document.getElementById("fix-custom-place").value || "").trim();
+
+      if (teamAId && teamBId && teamAId === teamBId) {
+        showToast("Team A and Team B cannot be the same college", "error");
+        return;
+      }
+
+      var base = getBaseMatchDef(activeFixtureEditId);
+      publicState.fixtureOverrides[activeFixtureEditId] = {
+        teamAId: teamAId,
+        teamBId: teamBId,
+        date: dateVal || base.date,
+        time: timeVal || base.time,
+        venue: venueVal,
+        customPlace: customPlace
+      };
+
+      persistPublicState().then(function () {
+        window.closeFixtureEditModal();
+        renderAll();
+        showToast("Match " + base.num + " fixture updated & synced!");
+      });
+    };
+
+    window.resetSingleFixtureOverride = function () {
+      if (!isScorer() || !activeFixtureEditId) return;
+      var base = getBaseMatchDef(activeFixtureEditId);
+      if (publicState.fixtureOverrides && publicState.fixtureOverrides[activeFixtureEditId]) {
+        delete publicState.fixtureOverrides[activeFixtureEditId];
+      }
+      persistPublicState().then(function () {
+        window.closeFixtureEditModal();
+        renderAll();
+        showToast("Match " + base.num + " restored to original fixture!");
+      });
+    };
 
     window.renderSchedule = function () {
       var grid = document.getElementById("schedule-grid");
@@ -1814,16 +1965,17 @@
       var fStatus = document.getElementById("filter-status").value;
       var q = (document.getElementById("filter-search").value || "").toLowerCase().trim();
 
-      var list = MATCH_DEFINITIONS.filter(function (def) {
+      var list = MATCH_DEFINITIONS.map(function (bDef) { return getMatchDef(bDef.id); }).filter(function (def) {
         var st = publicState.matches[def.id];
         var t = resolveMatchTeams(def.id);
+        var vInfo = getMatchVenueInfo(def);
         if (fDate !== "ALL" && def.date !== fDate) return false;
         if (fVenue !== "ALL" && def.venue !== fVenue) return false;
         if (fStatus === "live" && st.status !== "live") return false;
         if (fStatus === "upcoming" && (st.status !== "upcoming" || st.winner)) return false;
         if (fStatus === "completed" && !st.winner && st.status !== "completed" && st.status !== "walkover" && st.status !== "both_absent") return false;
         if (q) {
-          var hay = ("match " + def.num + " " + def.id + " " + t.labelA + " " + t.labelB + " " + VENUES[def.venue].name).toLowerCase();
+          var hay = ("match " + def.num + " " + def.id + " " + t.labelA + " " + t.labelB + " " + vInfo.name + " " + def.date + " " + def.time).toLowerCase();
           if (hay.indexOf(q) === -1) return false;
         }
         return true;
@@ -1837,7 +1989,7 @@
       grid.innerHTML = list.map(function (def) {
         var st = publicState.matches[def.id];
         var t = resolveMatchTeams(def.id);
-        var v = VENUES[def.venue];
+        var v = getMatchVenueInfo(def);
         return '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">' +
           '<div>' +
             '<div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">' +
@@ -2903,7 +3055,7 @@
               '</div>'
             : '') +
 
-          (bowlerChangePromptActive
+          ((bowlerChangePromptActive && st.status !== "completed" && !st.winner)
             ? '<div class="p-3 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold flex flex-wrap items-center justify-between gap-2">' +
                 '<span>⚾ Over Completed! Select the new bowler for the upcoming over so deliveries are not logged under the previous bowler.</span>' +
                 '<button type="button" onclick="window.acknowledgeBowlerPrompt()" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-black cursor-pointer">Bowler Ready</button>' +
@@ -2923,11 +3075,11 @@
                 batSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === inn.nonStriker ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
               '</select>' +
             '</div>' +
-            '<div id="live-bowler-box" class="' + (bowlerChangePromptActive ? 'p-2 -m-2 rounded-xl bg-amber-100 ring-2 ring-amber-500' : '') + '">' +
-              '<label class="block font-bold mb-1 ' + (bowlerChangePromptActive ? 'text-amber-950 font-black' : 'text-slate-700') + '">' +
-                (bowlerChangePromptActive ? '⚠️ Select New Bowler' : 'Current Bowler') +
+            '<div id="live-bowler-box" class="' + ((bowlerChangePromptActive && st.status !== "completed" && !st.winner) ? 'p-2 -m-2 rounded-xl bg-amber-100 ring-2 ring-amber-500' : '') + '">' +
+              '<label class="block font-bold mb-1 ' + ((bowlerChangePromptActive && st.status !== "completed" && !st.winner) ? 'text-amber-950 font-black' : 'text-slate-700') + '">' +
+                ((bowlerChangePromptActive && st.status !== "completed" && !st.winner) ? '⚠️ Select New Bowler' : 'Current Bowler') +
               '</label>' +
-              '<select id="live-bowler" onchange="window.updateLiveCrease()" class="w-full px-2.5 py-2 rounded-xl border ' + (bowlerChangePromptActive ? 'border-amber-500 ring-2 ring-amber-400 bg-amber-50' : 'border-slate-300 bg-white') + ' font-extrabold">' +
+              '<select id="live-bowler" onchange="window.updateLiveCrease()" class="w-full px-2.5 py-2 rounded-xl border ' + ((bowlerChangePromptActive && st.status !== "completed" && !st.winner) ? 'border-amber-500 ring-2 ring-amber-400 bg-amber-50' : 'border-slate-300 bg-white') + ' font-extrabold">' +
                 bowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === inn.currentBowler ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
               '</select>' +
             '</div>' +
@@ -3158,28 +3310,34 @@
       var decidedWinner = null;
       var autoNote = "";
 
-      if (inn2.runs >= target && bat2Team) {
-        decidedWinner = bat2Team;
+      var bat1Name = bat1Team ? bat1Team.name : (inn1.batSide === "A" ? teams.shortA : teams.shortB);
+      var bat2Name = bat2Team ? bat2Team.name : (inn2.batSide === "A" ? teams.shortA : teams.shortB);
+      var matchConcluded = false;
+
+      if (inn2.runs >= target) {
+        matchConcluded = true;
+        decidedWinner = bat2Team || { id: "", name: bat2Name };
         var wktsLeft = Math.max(1, 10 - (Number(inn2.wickets) || 0));
-        autoNote = bat2Team.name + " won by " + wktsLeft + (wktsLeft === 1 ? " wicket" : " wickets");
+        autoNote = bat2Name + " won by " + wktsLeft + (wktsLeft === 1 ? " wicket" : " wickets");
       } else if (inn2Finished) {
-        if (inn2.runs > inn1.runs && bat2Team) {
-          decidedWinner = bat2Team;
+        matchConcluded = true;
+        if (inn2.runs > inn1.runs) {
+          decidedWinner = bat2Team || { id: "", name: bat2Name };
           var wktsLeft2 = Math.max(1, 10 - (Number(inn2.wickets) || 0));
-          autoNote = bat2Team.name + " won by " + wktsLeft2 + (wktsLeft2 === 1 ? " wicket" : " wickets");
-        } else if (inn1.runs > inn2.runs && bat1Team) {
-          decidedWinner = bat1Team;
+          autoNote = bat2Name + " won by " + wktsLeft2 + (wktsLeft2 === 1 ? " wicket" : " wickets");
+        } else if (inn1.runs > inn2.runs) {
+          decidedWinner = bat1Team || { id: "", name: bat1Name };
           var runMargin = inn1.runs - inn2.runs;
-          autoNote = bat1Team.name + " won by " + runMargin + (runMargin === 1 ? " run" : " runs");
-        } else if (inn1.runs === inn2.runs && bat1Team && bat2Team) {
-          decidedWinner = bat1Team;
+          autoNote = bat1Name + " won by " + runMargin + (runMargin === 1 ? " run" : " runs");
+        } else {
+          decidedWinner = bat1Team || { id: "", name: bat1Name };
           autoNote = "Match Tied (" + inn1.runs + " each) — Confirm Winner / Super Over";
         }
       }
 
-      if (!decidedWinner) return false;
+      if (!matchConcluded || !decidedWinner) return false;
 
-      st.winner = String(decidedWinner.id);
+      if (decidedWinner.id) st.winner = String(decidedWinner.id);
       st.status = "completed";
       st.resultNote = autoNote;
 
@@ -3208,6 +3366,11 @@
         candidates: pomCalc.candidates || []
       };
 
+      bowlerChangePromptActive = false;
+      showWicketBox = false;
+      editingBallIndex = null;
+      var matchModalEl = document.getElementById("match-modal");
+      if (matchModalEl) matchModalEl.classList.add("hidden");
       renderMatchOutcomeModal();
       return true;
     }
@@ -3333,8 +3496,13 @@
 
    window.closeMatchOutcomeModal = function (persist) {
       var shouldSave = Boolean(persist);
+      var wasMatchEnd = outcomeModalState && outcomeModalState.kind === "match_end";
       outcomeModalState = null;
       renderMatchOutcomeModal();
+      if (wasMatchEnd && !shouldSave && activeModalMatchId) {
+        var matchModalEl = document.getElementById("match-modal");
+        if (matchModalEl) matchModalEl.classList.remove("hidden");
+      }
       if (shouldSave && isScorer()) {
         persistPublicState().then(renderMatchModal);
       } else {
@@ -3374,7 +3542,7 @@
           }
           if (mSel) mSel.value = mid;
         } else {
-          renderMatchModal();
+          window.closeMatchModal();
         }
       });
     };
@@ -3445,11 +3613,14 @@
       st.innings1.maxOvers = newLim;
       st.innings2.maxOvers = newLim;
 
+      var finishedByLimit = false;
       if (activeLiveInningsNum === 1 && isInningsConcluded(st.innings1)) {
         checkAutoSwitchToSecondInnings(st);
+      } else if (activeLiveInningsNum === 2) {
+        finishedByLimit = evaluateAndOpenMatchCompletionPopup(st);
       }
       persistPublicState().then(function () {
-        renderMatchModal();
+        if (!finishedByLimit) renderMatchModal();
         showToast("Match over limit set to " + newLim + " overs!");
       });
     };
@@ -3613,15 +3784,21 @@
       var completedOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
       if (completedOver) {
         var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
-        bowlerChangePromptActive = true;
-        showToast("End of Over " + (inn.legalBalls / 6) + " — Strike rotated! Select new bowler.");
       }
 
       if (activeLiveInningsNum === 1) {
-        checkAutoSwitchToSecondInnings(st);
+        var switchedToSecond = checkAutoSwitchToSecondInnings(st);
+        if (completedOver && !switchedToSecond) {
+          bowlerChangePromptActive = true;
+          showToast("End of Over " + (inn.legalBalls / 6) + " — Strike rotated! Select new bowler.");
+        }
         persistPublicState().then(renderMatchModal);
       } else {
         var finishedMatch = evaluateAndOpenMatchCompletionPopup(st);
+        if (completedOver && !finishedMatch) {
+          bowlerChangePromptActive = true;
+          showToast("End of Over " + (inn.legalBalls / 6) + " — Strike rotated! Select new bowler.");
+        }
         persistPublicState().then(function () {
           if (!finishedMatch) renderMatchModal();
         });
@@ -3667,22 +3844,30 @@
       if (nextBat) inn.striker = nextBat;
       showWicketBox = false;
 
-      if (inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
+      var completedOverWkt = (inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
+      if (completedOverWkt) {
         var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
-        bowlerChangePromptActive = true;
       }
 
       if (activeLiveInningsNum === 1) {
-        checkAutoSwitchToSecondInnings(st);
+        var switchedToSecondWkt = checkAutoSwitchToSecondInnings(st);
+        if (completedOverWkt && !switchedToSecondWkt) {
+          bowlerChangePromptActive = true;
+        }
         persistPublicState().then(function () {
           renderMatchModal();
-          showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
+          if (!switchedToSecondWkt) showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
         });
       } else {
         var finishedMatchWkt = evaluateAndOpenMatchCompletionPopup(st);
+        if (completedOverWkt && !finishedMatchWkt) {
+          bowlerChangePromptActive = true;
+        }
         persistPublicState().then(function () {
-          if (!finishedMatchWkt) renderMatchModal();
-          showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
+          if (!finishedMatchWkt) {
+            renderMatchModal();
+            showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
+          }
         });
       }
     };
@@ -4284,81 +4469,25 @@
       URL.revokeObjectURL(url);
     };
 
-    var activeResetMode = "single"; // "single" | "all"
-
-    window.setResetMode = function (mode) {
-      activeResetMode = (mode === "all") ? "all" : "single";
-      var btnSingle = document.getElementById("reset-mode-single-btn");
-      var btnAll = document.getElementById("reset-mode-all-btn");
-      var panelSingle = document.getElementById("reset-single-panel");
-      var panelAll = document.getElementById("reset-all-panel");
-      var actionBtn = document.getElementById("reset-confirm-action-btn");
-
-      if (btnSingle && btnAll) {
-        btnSingle.className = activeResetMode === "single"
-          ? "py-2 rounded-lg bg-navy-900 text-white cursor-pointer"
-          : "py-2 rounded-lg text-slate-700 hover:text-navy-900 cursor-pointer";
-        btnAll.className = activeResetMode === "all"
-          ? "py-2 rounded-lg bg-rose-700 text-white cursor-pointer"
-          : "py-2 rounded-lg text-slate-700 hover:text-navy-900 cursor-pointer";
-      }
-      if (panelSingle) {
-        if (activeResetMode === "single") panelSingle.classList.remove("hidden");
-        else panelSingle.classList.add("hidden");
-      }
-      if (panelAll) {
-        if (activeResetMode === "all") panelAll.classList.remove("hidden");
-        else panelAll.classList.add("hidden");
-      }
-      if (actionBtn) {
-        actionBtn.textContent = activeResetMode === "single" ? "Reset Selected Match" : "Reset All Data";
-      }
-    };
-
     window.openResetModal = function () {
       if (!isAdmin()) {
         showToast("Reset Data is Admin-only", "error");
         return;
       }
-      var sel = document.getElementById("reset-match-select");
-      if (sel) {
-        sel.innerHTML = MATCH_DEFINITIONS.map(function (def) {
-          var t = resolveMatchTeams(def.id);
-          return '<option value="' + def.id + '">Match ' + def.num + ' (' + def.date + ') — ' + escapeHtml(t.shortA) + ' vs ' + escapeHtml(t.shortB) + '</option>';
-        }).join("");
-      }
       document.getElementById("reset-confirm-input").value = "";
-      window.setResetMode("single");
       document.getElementById("reset-modal").classList.remove("hidden");
     };
     window.closeResetModal = function () {
       document.getElementById("reset-modal").classList.add("hidden");
     };
-    window.confirmResetAction = function () {
+    window.confirmResetAll = function () {
       if (!isAdmin()) return;
       var val = (document.getElementById("reset-confirm-input").value || "").trim().toUpperCase();
       if (val !== "RESET") {
         showToast("Type RESET exactly to confirm", "error");
         return;
       }
-      if (activeResetMode === "single") {
-        var selEl = document.getElementById("reset-match-select");
-        var mid = selEl ? selEl.value : "M1";
-        var def = getMatchDef(mid);
-        saveQuickSnapshot("Auto-Safety Before Resetting Match " + def.num);
-        publicState.matches[def.id] = createDefaultMatchState(def);
-        if (activeModalMatchId === def.id) {
-          window.closeMatchModal();
-        }
-        persistPublicState().then(function () {
-          window.closeResetModal();
-          renderAll();
-          showToast("Match " + def.num + " data reset to default!");
-        });
-        return;
-      }
-
-      saveQuickSnapshot("Auto-Safety Before Full Reset");
+      saveQuickSnapshot("Auto-Safety Before Reset");
       publicState = createDefaultPublicState();
       feeState = { payments: {} };
       persistPublicState();
@@ -4367,7 +4496,6 @@
       renderAll();
       showToast("All tournament data reset to default");
     };
-    window.confirmResetAll = window.confirmResetAction;
 
     // =========================================================================
     // 12. APPLICATION STARTUP
@@ -4382,12 +4510,19 @@
       });
     }
 
+    window.addEventListener("error", function (ev) {
+      if (ev && ev.message && ev.message.indexOf("Script error") === -1) {
+        showToast("JS Error: " + ev.message, "error");
+      }
+    });
+
     function startApp() {
       try {
         bindNavTabs();
         initBackend();
       } catch (err) {
         console.error("Startup error:", err);
+        showToast("Startup error: " + (err && err.message ? err.message : err), "error");
       }
     }
 
