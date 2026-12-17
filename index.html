@@ -1049,6 +1049,9 @@
         }
       });
 
+      if (!isAdmin() && window.closeFixtureEditModal) {
+        window.closeFixtureEditModal();
+      }
       if (!isScorer() && activeMainTab === "fees") {
         window.switchTab("live");
       } else {
@@ -1837,7 +1840,7 @@
                   '<span class="font-bold text-slate-500 truncate">🏟️ ' + escapeHtml(getMatchVenueInfo(def).name) + '</span>' +
                   (isScorer()
                     ? '<div class="flex items-center gap-2 shrink-0">' +
-                        '<button type="button" onclick="window.openFixtureEditModal(\'' + mid + '\')" class="font-extrabold text-saffron-600 hover:underline cursor-pointer" title="Change Teams, Date, Time or Place">✏️ Edit</button>' +
+                        (isAdmin() ? '<button type="button" onclick="window.openFixtureEditModal(\'' + mid + '\')" class="font-extrabold text-saffron-600 hover:underline cursor-pointer" title="Admin Only: Change Teams, Date, Time or Place">✏️ Edit</button>' : '') +
                         '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold text-navy-900 hover:underline cursor-pointer">Score</button>' +
                       '</div>'
                     : '<button type="button" onclick="window.selectHeroMatch(\'' + mid + '\'); window.switchTab(\'live\');" class="font-bold text-saffron-600 hover:underline cursor-pointer shrink-0">View</button>') +
@@ -1853,8 +1856,8 @@
     var activeFixtureEditId = null;
 
     window.openFixtureEditModal = function (matchId) {
-      if (!isScorer()) {
-        showToast("Sign in as Data Entry or Admin to edit fixtures", "warn");
+      if (!isAdmin()) {
+        showToast("Fixture editing is restricted to the Main Admin only", "error");
         return;
       }
       activeFixtureEditId = matchId;
@@ -1940,7 +1943,10 @@
     };
 
     window.saveFixtureEditModal = function () {
-      if (!isScorer() || !activeFixtureEditId) return;
+      if (!isAdmin() || !activeFixtureEditId) {
+        showToast("Fixture editing is restricted to the Main Admin only", "error");
+        return;
+      }
       if (!publicState.fixtureOverrides) publicState.fixtureOverrides = {};
 
       var teamAId = (document.getElementById("fix-team-a").value || "").trim();
@@ -1973,7 +1979,10 @@
     };
 
     window.resetSingleFixtureOverride = function () {
-      if (!isScorer() || !activeFixtureEditId) return;
+      if (!isAdmin() || !activeFixtureEditId) {
+        showToast("Fixture reset is restricted to the Main Admin only", "error");
+        return;
+      }
       var base = getBaseMatchDef(activeFixtureEditId);
       if (publicState.fixtureOverrides && publicState.fixtureOverrides[activeFixtureEditId]) {
         delete publicState.fixtureOverrides[activeFixtureEditId];
