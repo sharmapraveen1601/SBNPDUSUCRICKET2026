@@ -226,7 +226,10 @@
               <button type="button" onclick="window.setLiveStripFilter('upcoming')" id="strip-filter-upcoming" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">⏳ Upcoming</button>
               <button type="button" onclick="window.setLiveStripFilter('completed')" id="strip-filter-completed" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">✅ Completed / W.O.</button>
             </div>
-            <span class="text-[11px] text-slate-500 font-medium">Click any match card for live score, commentary, scorecard &amp; over worm</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="public-refresh-status" class="text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">🔄 Auto-refresh: every 5 min</span>
+              <button type="button" onclick="window.refreshLiveScoresNow(true)" class="px-2.5 py-1 rounded-full bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold cursor-pointer">↻ Refresh Now</button>
+            </div>
           </div>
           <div id="live-match-strip" class="flex gap-3 overflow-x-auto custom-scroll pb-2"></div>
         </div>
@@ -561,6 +564,13 @@
       </div>
       <div id="fixture-edit-body" class="p-5 space-y-4 text-xs"></div>
     </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 8: PUBLIC / DASHBOARD MATCH COMPLETED RESULT POPUP              -->
+  <!-- ===================================================================== -->
+  <div id="public-result-modal" class="hidden fixed inset-0 z-[72] bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="public-result-modal-card" class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-emerald-300 overflow-hidden my-4"></div>
   </div>
 
   <!-- ===================================================================== -->
@@ -1226,9 +1236,65 @@
       });
     }
 
+    var PUBLIC_REFRESH_MS = 5 * 60 * 1000; // 5 minutes
+    var publicRefreshTimer = null;
+
+    window.refreshLiveScoresNow = function (manualTrigger) {
+      var statusEl = document.getElementById("public-refresh-status");
+      if (firebaseActive && fbDb) {
+        fbDb.collection("tournaments").doc("pdusu_2026_public").get({ source: "server" })
+          .catch(function () {
+            return fbDb.collection("tournaments").doc("pdusu_2026_public").get();
+          })
+          .then(function (snap) {
+            if (snap && snap.exists) {
+              publicState = normalizePublicState(snap.data());
+              safeStorageSet(LOCAL_PUBLIC_KEY, JSON.stringify(publicState));
+              renderAll();
+            }
+            var ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            if (statusEl) statusEl.textContent = "🔄 Auto-refresh: 5m • Synced " + ts;
+            if (manualTrigger) showToast("Live scores refreshed!");
+          })
+          .catch(function () {
+            loadLocalData();
+            renderAll();
+            if (manualTrigger) showToast("Refreshed from local cache", "warn");
+          });
+      } else {
+        loadLocalData();
+        renderAll();
+        var tsLocal = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (statusEl) statusEl.textContent = "🔄 Auto-refresh: 5m • Synced " + tsLocal;
+        if (manualTrigger) showToast("Live scores refreshed!");
+      }
+    };
+
+    function startPublicAutoRefresh() {
+      if (publicRefreshTimer) clearInterval(publicRefreshTimer);
+      publicRefreshTimer = setInterval(function () {
+        if (!document.hidden && !activeModalMatchId) {
+          window.refreshLiveScoresNow(false);
+        }
+      }, PUBLIC_REFRESH_MS);
+
+      window.addEventListener("storage", function (ev) {
+        if (ev && ev.key === LOCAL_PUBLIC_KEY && ev.newValue) {
+          try {
+            var parsed = JSON.parse(ev.newValue);
+            if (parsed && parsed.matches) {
+              publicState = normalizePublicState(parsed);
+              renderAll();
+            }
+          } catch (e) {}
+        }
+      });
+    }
+
     function initBackend() {
       loadLocalData();
       applyRoleUI();
+      startPublicAutoRefresh();
       var hasConfig = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("YOUR_") === -1;
       if (!hasConfig) {
         return;
@@ -1380,9 +1446,82 @@
       renderLiveCenter();
     };
 
+    var shownResultPopups = {};
+
+    window.openMatchResultPopup = function (matchId) {
+      var def = getMatchDef(matchId || selectedHeroMatchId);
+      var st = publicState.matches[def.id];
+      if (!st) return;
+      var isComplete = (st.status === "completed" || st.status === "walkover" || st.status === "both_absent" || Boolean(st.winner));
+      if (!isComplete) return;
+
+      var teams = resolveMatchTeams(def.id);
+      var venue = getMatchVenueInfo(def);
+      var inn1 = normalizeInnings(st.innings1, "A", "B");
+      var inn2 = normalizeInnings(st.innings2, "B", "A");
+      var bat1Name = inn1.batSide === "A" ? teams.shortA : teams.shortB;
+      var bat2Name = inn2.batSide === "A" ? teams.shortA : teams.shortB;
+      var resultLine = getMatchResultSummary(def, st, teams);
+      var winTeam = st.winner ? getTeamById(st.winner) : null;
+
+      var card = document.getElementById("public-result-modal-card");
+      var modal = document.getElementById("public-result-modal");
+      if (!card || !modal) return;
+
+      card.innerHTML =
+        '<div class="bg-gradient-to-r from-navy-950 via-navy-900 to-emerald-900 text-white px-5 py-4 flex items-center justify-between gap-2">' +
+          '<div>' +
+            '<span class="text-[11px] font-black uppercase tracking-wider text-amber-300">🏆 MATCH ' + def.num + ' COMPLETED • ' + escapeHtml(def.round) + '</span>' +
+            '<h3 class="text-base sm:text-lg font-black mt-0.5">' + escapeHtml(winTeam ? (winTeam.name + " Wins!") : "Official Match Result") + '</h3>' +
+          '</div>' +
+          '<button type="button" onclick="window.closeMatchResultPopup()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>' +
+        '</div>' +
+        '<div class="p-5 space-y-4 text-xs">' +
+          '<div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-center">' +
+            '<div class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Official Result</div>' +
+            '<div class="text-sm sm:text-base font-black text-emerald-950 mt-1">' + escapeHtml(resultLine) + '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+            '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200">' +
+              '<div class="text-[10px] font-black uppercase text-slate-500">1st Innings</div>' +
+              '<div class="font-extrabold text-navy-900 mt-0.5">' + escapeHtml(bat1Name) + '</div>' +
+              '<div class="text-base font-black text-saffron-600 mt-0.5">' + inn1.runs + '/' + inn1.wickets + ' <span class="text-xs font-bold text-slate-600">(' + escapeHtml(inn1.overs) + ' Ov)</span></div>' +
+            '</div>' +
+            '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200">' +
+              '<div class="text-[10px] font-black uppercase text-slate-500">2nd Innings</div>' +
+              '<div class="font-extrabold text-navy-900 mt-0.5">' + escapeHtml(bat2Name) + '</div>' +
+              '<div class="text-base font-black text-navy-900 mt-0.5">' + inn2.runs + '/' + inn2.wickets + ' <span class="text-xs font-bold text-slate-600">(' + escapeHtml(inn2.overs) + ' Ov)</span></div>' +
+            '</div>' +
+          '</div>' +
+          (st.pom
+            ? '<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2.5">' +
+                '<span class="text-xl">🏅</span>' +
+                '<div><div class="text-[10px] font-black uppercase text-amber-800">Player of the Match</div><div class="text-sm font-black text-navy-900">' + escapeHtml(st.pom) + '</div></div>' +
+              '</div>'
+            : '') +
+          '<div class="text-[11px] text-slate-500 text-center">🏟️ ' + escapeHtml(venue.fullName) + ' • ' + def.date + ' • ' + def.time + '</div>' +
+          '<div class="flex justify-end gap-2 pt-1">' +
+            '<button type="button" onclick="window.closeMatchResultPopup(); window.setHeroSubTab(\'scorecard\');" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 font-extrabold cursor-pointer">📋 Full Scorecard</button>' +
+            '<button type="button" onclick="window.closeMatchResultPopup()" class="px-5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">Close</button>' +
+          '</div>' +
+        '</div>';
+
+      shownResultPopups[def.id] = true;
+      modal.classList.remove("hidden");
+    };
+
+    window.closeMatchResultPopup = function () {
+      var modal = document.getElementById("public-result-modal");
+      if (modal) modal.classList.add("hidden");
+    };
+
     window.selectHeroMatch = function (matchId) {
       selectedHeroMatchId = matchId;
       renderLiveCenter();
+      var st = publicState.matches[matchId];
+      if (st && (st.status === "completed" || st.status === "walkover" || st.status === "both_absent" || Boolean(st.winner)) && !shownResultPopups[matchId] && !activeModalMatchId && !outcomeModalState) {
+        window.openMatchResultPopup(matchId);
+      }
     };
 
     window.setHeroSubTab = function (sub) {
@@ -1479,8 +1618,25 @@
         ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold shadow-sm cursor-pointer">✏️ Update Score / Ball-by-Ball</button>'
         : '';
 
+      var isMatchComplete = (st.status === "completed" || st.status === "walkover" || st.status === "both_absent" || Boolean(st.winner));
+      var resultSummaryText = getMatchResultSummary(def, st, teams);
+
+      var dashboardResultBannerHtml = isMatchComplete ? (
+        '<div class="px-4 py-3.5 bg-gradient-to-r from-emerald-600 via-emerald-700 to-navy-900 text-white border-b border-emerald-500 flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="flex items-start sm:items-center gap-2.5">' +
+            '<span class="text-xl shrink-0">🏆</span>' +
+            '<div>' +
+              '<div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Match Completed • Official Result</div>' +
+              '<div class="text-sm sm:text-base font-black text-white leading-snug">' + escapeHtml(resultSummaryText) + '</div>' +
+              (st.pom ? '<div class="text-xs font-bold text-amber-200 mt-0.5">🏅 Player of the Match: ' + escapeHtml(st.pom) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<button type="button" onclick="window.openMatchResultPopup(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold border border-white/25 cursor-pointer shrink-0">🏆 View Result Popup</button>' +
+        '</div>'
+      ) : "";
+
       var creaseHtml = "";
-      if (activeInn.striker || activeInn.nonStriker || activeInn.currentBowler) {
+      if (!isMatchComplete && (activeInn.striker || activeInn.nonStriker || activeInn.currentBowler)) {
         var findBat = function (name) {
           for (var x = 0; x < activeInn.batting.length; x++) {
             if (activeInn.batting[x].name === name) return activeInn.batting[x];
@@ -1527,23 +1683,77 @@
 
       var subTabContent = "";
       if (heroSubTab === "live") {
-        var logs = activeInn.ballLog.slice().reverse();
-        subTabContent = logs.length ? (
-          '<div class="divide-y divide-slate-100">' +
-            logs.map(function (b) {
-              return '<div class="p-3.5 flex items-start gap-3 text-xs">' +
-                '<span class="px-2 py-1 rounded-lg bg-navy-900 text-white font-black shrink-0">' + escapeHtml(b.overLabel) + '</span>' +
-                '<span class="px-2 py-1 rounded-lg font-extrabold shrink-0 ' + (b.isWicket ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-800') + '">' + escapeHtml(b.badge) + '</span>' +
-                '<div class="text-slate-700 leading-relaxed">' + escapeHtml(b.commentary) + '</div>' +
-              '</div>';
+        var log2 = (inn2.ballLog || []).slice().reverse();
+        var log1 = (inn1.ballLog || []).slice().reverse();
+        var bat1Name = inn1.batSide === "A" ? teams.shortA : teams.shortB;
+        var bat2Name = inn2.batSide === "A" ? teams.shortA : teams.shortB;
+
+        function renderBallLogRows(logArr, innTitle) {
+          if (!logArr.length) return "";
+          return '<div class="bg-slate-50 px-3.5 py-2 border-y border-slate-200 text-[11px] font-black uppercase tracking-wider text-navy-900">' + escapeHtml(innTitle) + '</div>' +
+            '<div class="divide-y divide-slate-100">' +
+              logArr.map(function (b) {
+                var ovLbl = b.overLabel || "0.0";
+                var bdg = b.badge != null ? String(b.badge) : String(b.totalRuns || 0);
+                var commTxt = b.commentary || ((b.bowler || "Bowler") + " to " + (b.striker || "Batter") + ", " + (b.isWicket ? "OUT!" : bdg));
+                var bdgCls = b.isWicket ? "bg-rose-600 text-white" : (b.runsOffBat === 6 ? "bg-purple-600 text-white" : (b.runsOffBat === 4 ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-800"));
+                return '<div class="p-3.5 flex items-start gap-3 text-xs">' +
+                  '<span class="px-2 py-1 rounded-lg bg-navy-900 text-white font-black shrink-0">' + escapeHtml(ovLbl) + '</span>' +
+                  '<span class="px-2 py-1 rounded-lg font-extrabold shrink-0 ' + bdgCls + '">' + escapeHtml(bdg) + '</span>' +
+                  '<div class="text-slate-700 leading-relaxed">' + escapeHtml(commTxt) + '</div>' +
+                '</div>';
+              }).join("") +
+            '</div>';
+        }
+
+        var commentaryResultCard = isMatchComplete ? (
+          '<div class="m-3.5 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-xs space-y-1.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider">🏆 Match Completed</span>' +
+              '<button type="button" onclick="window.openMatchResultPopup(\'' + def.id + '\')" class="text-emerald-800 font-extrabold underline cursor-pointer">Open Result Popup</button>' +
+            '</div>' +
+            '<div class="text-sm sm:text-base font-black text-emerald-950">' + escapeHtml(resultSummaryText) + '</div>' +
+            '<div class="text-[11px] font-semibold text-slate-700">' +
+              escapeHtml(bat1Name) + ': <strong>' + inn1.runs + '/' + inn1.wickets + ' (' + escapeHtml(inn1.overs) + ' Ov)</strong> &nbsp;•&nbsp; ' +
+              escapeHtml(bat2Name) + ': <strong>' + inn2.runs + '/' + inn2.wickets + ' (' + escapeHtml(inn2.overs) + ' Ov)</strong>' +
+            '</div>' +
+            (st.pom ? '<div class="text-xs font-extrabold text-amber-800 pt-0.5">🏅 Player of the Match: ' + escapeHtml(st.pom) + '</div>' : '') +
+          '</div>'
+        ) : "";
+
+        if (log2.length || log1.length) {
+          subTabContent =
+            commentaryResultCard +
+            renderBallLogRows(log2, "2nd Innings Commentary — " + bat2Name + " (" + inn2.runs + "/" + inn2.wickets + " in " + inn2.overs + " Ov)") +
+            renderBallLogRows(log1, "1st Innings Commentary — " + bat1Name + " (" + inn1.runs + "/" + inn1.wickets + " in " + inn1.overs + " Ov)");
+        } else if (st.status === "live" || st.status === "completed" || st.status === "walkover" || st.winner || inn1.runs > 0 || inn2.runs > 0) {
+          var updates = [];
+          if (st.tossWinner) {
+            var tossT = getTeamById(st.tossWinner);
+            updates.push("🪙 <strong>Toss:</strong> " + escapeHtml(tossT ? tossT.name : "Team") + " won the toss and opted to " + escapeHtml(st.tossDecision || "Bat") + ".");
+          }
+          if (inn1.runs > 0 || inn1.wickets > 0 || inn1.legalBalls > 0) {
+            updates.push("🏏 <strong>1st Innings (" + escapeHtml(bat1Name) + "):</strong> " + inn1.runs + "/" + inn1.wickets + " in " + escapeHtml(inn1.overs) + " overs.");
+          }
+          if (inn2.runs > 0 || inn2.wickets > 0 || inn2.legalBalls > 0) {
+            updates.push("🏏 <strong>2nd Innings (" + escapeHtml(bat2Name) + "):</strong> " + inn2.runs + "/" + inn2.wickets + " in " + escapeHtml(inn2.overs) + " overs.");
+          }
+          if (st.winner || st.status === "walkover" || st.status === "completed") {
+            updates.push("🏆 <strong>Match Update:</strong> " + escapeHtml(getMatchResultSummary(def, st, teams)) + (st.pom ? " • ⭐ PoM: " + escapeHtml(st.pom) : ""));
+          }
+          subTabContent = '<div class="p-4 space-y-2.5 text-xs">' +
+            updates.map(function (u) {
+              return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 leading-relaxed">' + u + '</div>';
             }).join("") +
-          '</div>'
-        ) : (
-          '<div class="p-6 text-center text-xs text-slate-500 space-y-2">' +
-            '<div class="font-bold text-slate-700">No ball-by-ball commentary recorded for Match ' + def.num + ' yet.</div>' +
-            '<div>' + (st.winner ? 'Open the <strong>Full Scorecard</strong> tab to view complete batting and bowling figures.' : 'Live ball-by-ball commentary will appear here automatically once live scoring starts.') + '</div>' +
-          '</div>'
-        );
+            '<div class="text-[11px] text-slate-500 pt-1">Ball-by-ball commentary lines appear here automatically when the scorer uses <strong>Live Ball-by-Ball Scorer</strong> mode.</div>' +
+          '</div>';
+        } else {
+          subTabContent =
+            '<div class="p-6 text-center text-xs text-slate-500 space-y-2">' +
+              '<div class="font-bold text-slate-700">No ball-by-ball commentary recorded for Match ' + def.num + ' yet.</div>' +
+              '<div>Live ball-by-ball commentary will appear here automatically once live scoring starts.</div>' +
+            '</div>';
+        }
       } else if (heroSubTab === "scorecard") {
         subTabContent = renderFullScorecardHTML(def, st, teams);
       } else if (heroSubTab === "overs") {
@@ -1590,6 +1800,7 @@
             '</div>' +
             targetHtml +
           '</div>' +
+          dashboardResultBannerHtml +
           creaseHtml +
           recentHtml +
           '<div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap gap-1.5">' +
@@ -1601,6 +1812,10 @@
           '</div>' +
           '<div>' + subTabContent + '</div>' +
         '</div>';
+
+      if (isMatchComplete && !shownResultPopups[def.id] && !activeModalMatchId && !outcomeModalState) {
+        window.openMatchResultPopup(def.id);
+      }
     }
 
     function renderFullScorecardHTML(def, st, teams) {
