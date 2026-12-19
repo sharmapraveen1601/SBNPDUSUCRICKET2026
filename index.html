@@ -324,10 +324,10 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="squad-team-select" onchange="window.renderSquadsView()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold bg-white min-w-[230px]"></select>
-              <button type="button" onclick="window.fillSampleSquad(false)" class="scorer-only hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer">
+              <button type="button" onclick="window.fillSampleSquad(false)" class="admin-only hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer">
                 Fill Sample XI (This Team)
               </button>
-              <button type="button" onclick="window.fillSampleSquad(true)" class="scorer-only hidden px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
+              <button type="button" onclick="window.fillSampleSquad(true)" class="admin-only hidden px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
                 Fill Sample XI (All 19 Teams)
               </button>
             </div>
@@ -384,12 +384,15 @@
 
       <!-- Mode Switcher & Multi-Step Undo Bar (Up to 20 Steps Back) -->
       <div class="bg-slate-100 px-4 sm:px-6 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+        <div class="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
           <button type="button" id="mode-btn-manual" onclick="window.switchModalScoringMode('manual')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-navy-900 text-white cursor-pointer">
             📋 Manual Scorecard (Default)
           </button>
           <button type="button" id="mode-btn-ball" onclick="window.switchModalScoringMode('ball')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-navy-900 cursor-pointer">
             🔴 Live Ball-by-Ball Scorer
+          </button>
+          <button type="button" id="mode-btn-superover" onclick="window.switchModalScoringMode('superover')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-amber-800 cursor-pointer">
+            ⚡ Super Over (Tie)
           </button>
         </div>
         <div id="modal-undo-toolbar" class="flex flex-wrap items-center gap-2"></div>
@@ -414,11 +417,11 @@
       <div class="space-y-3">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Authorized Email ID</label>
-          <input id="login-email" type="email" placeholder="scorer@college.edu.in" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <input id="login-email" type="email" name="portal_user_email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="scorer@college.edu.in" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
-          <input id="login-password" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+          <input id="login-password" type="password" name="portal_user_secret" autocomplete="new-password" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
         </div>
         <div id="login-error-box" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
         <button type="button" onclick="window.submitFirebaseLogin()" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-extrabold cursor-pointer">
@@ -607,9 +610,17 @@
     // Data Entry Emails: Scoring, Playing XI, Fees, Print — NO Backup/Restore, NO Reset
     // Leave empty [] to grant Data Entry rights automatically to any non-Admin Firebase user.
     var DATA_ENTRY_EMAILS = [
-      "bljatsmpr@gmail.com",
-      "scorer2@aravalicollege.edu.in"
+      "sbn.scorer@college.edu.in",
+      "aravali.scorer@college.edu.in",
+      "sml.scorer@college.edu.in"
     ];
+
+    // Per-Venue Scorer Assignments: each scorer can only update matches at their assigned venue(s)
+    var VENUE_SCORERS = {
+      SBN: ["sbn.scorer@college.edu.in"],
+      ARAVALI: ["aravali.scorer@college.edu.in"],
+      SML: ["sml.scorer@college.edu.in"]
+    };
 
     // =========================================================================
     // 2. OFFICIAL 3 VENUES, 19 COLLEGES & 18-MATCH SCHEDULE (SYNCED TO POSTER)
@@ -695,6 +706,7 @@
     var LOCAL_SNAPS_KEY = "pdusu_2026_snaps_v6";
 
     var currentRole = "public"; // "public" | "entry" | "admin"
+    var currentScorerVenues = []; // [] for public, ["ALL"] for admin, or ["SBN"] / ["ARAVALI"] / ["SML"]
     var firebaseActive = false;
     var fbAuth = null;
     var fbDb = null;
@@ -708,11 +720,16 @@
     var modalScoringMode = "manual"; // "manual" (default) | "ball"
     var activeLiveInningsNum = 1;
     var activeManualInningsNum = 1;
+    var activeSuperOverIdx = 0;
+    var activeSuperOverInningsNum = 1;
     var bowlerChangePromptActive = false;
     var autoSwitchNoticeBanner = "";
+    var soAutoSwitchNoticeBanner = "";
     var outcomeModalState = null;
     var showWicketBox = false;
     var editingBallIndex = null;
+    var soShowWicketBox = false;
+    var soEditingBallIndex = null;
     var pendingRestorePayload = null;
 
     function safeStorageGet(key) {
@@ -747,6 +764,14 @@
     function isScorer() { return currentRole === "entry" || currentRole === "admin"; }
     function isAdmin() { return currentRole === "admin"; }
 
+    function canScoreVenue(venueCode) {
+      if (isAdmin()) return true;
+      if (currentRole !== "entry") return false;
+      if (!currentScorerVenues || !currentScorerVenues.length) return false;
+      if (currentScorerVenues.indexOf("ALL") !== -1) return true;
+      return currentScorerVenues.indexOf(venueCode) !== -1;
+    }
+
     function isMatchLockedForScorer(st) {
       if (!st) return false;
       if (st.isFinalLocked === true) return true;
@@ -755,16 +780,30 @@
       return (st.status === "completed" || st.status === "walkover" || st.status === "both_absent" || Boolean(st.winner));
     }
 
-    function canEditMatch(st) {
+    function canEditMatch(st, matchIdOpt) {
       if (!isScorer()) return false;
+      var mid = matchIdOpt || (st && st.id) || activeModalMatchId || selectedHeroMatchId;
+      if (mid && !isAdmin()) {
+        var def = getMatchDef(mid);
+        if (def && !canScoreVenue(def.venue)) return false;
+      }
       if (isMatchLockedForScorer(st) && !isAdmin()) return false;
       return true;
     }
 
-    function requireMatchEditPermission(st) {
+    function requireMatchEditPermission(st, matchIdOpt) {
       if (!isScorer()) {
         showToast("Sign in as Data Entry or Admin to edit scores", "warn");
         return false;
+      }
+      var mid = matchIdOpt || (st && st.id) || activeModalMatchId || selectedHeroMatchId;
+      if (mid && !isAdmin()) {
+        var def = getMatchDef(mid);
+        if (def && !canScoreVenue(def.venue)) {
+          var vName = (VENUES[def.venue] && VENUES[def.venue].name) || def.venue;
+          showToast("Access denied: This match is assigned to the " + vName + " scorer only.", "error");
+          return false;
+        }
       }
       if (isMatchLockedForScorer(st) && !isAdmin()) {
         showToast("Match is completed & locked. Only the Main Admin can edit completed match records.", "error");
@@ -798,6 +837,9 @@
         batSide: batSide,
         bowlSide: bowlSide,
         maxOvers: 20,
+        maxWickets: 10,
+        isSuperOver: false,
+        declared: false,
         runs: 0,
         wickets: 0,
         overs: "0.0",
@@ -817,10 +859,31 @@
       };
     }
 
+    function createEmptySuperOverInnings(batSide, bowlSide) {
+      var inn = createEmptyInnings(batSide, bowlSide);
+      inn.maxOvers = 1;
+      inn.maxWickets = 2;
+      inn.isSuperOver = true;
+      return inn;
+    }
+
+    function createEmptySuperOver(soNum, firstBatSide) {
+      var s1 = (firstBatSide === "A" || firstBatSide === "B") ? firstBatSide : "B";
+      var s2 = s1 === "A" ? "B" : "A";
+      return {
+        num: Number(soNum) || 1,
+        status: "live", // "live" | "tied" | "completed"
+        winner: "",
+        resultNote: "",
+        innings1: createEmptySuperOverInnings(s1, s2),
+        innings2: createEmptySuperOverInnings(s2, s1)
+      };
+    }
+
     function createDefaultMatchState(def) {
       return {
         id: def.id,
-        status: "upcoming", // "upcoming" | "live" | "completed" | "walkover" | "both_absent"
+        status: "upcoming", // "upcoming" | "live" | "tied" | "completed" | "walkover" | "both_absent"
         tossWinner: "",
         tossDecision: "Bat",
         winner: "",
@@ -829,6 +892,7 @@
         resultNote: "",
         innings1: createEmptyInnings("A", "B"),
         innings2: createEmptyInnings("B", "A"),
+        superOvers: [],
         manualHistory: [],
         isFinalLocked: false,
         lastAutoResultNote: "",
@@ -852,12 +916,15 @@
       var base = createEmptyInnings(defaultBat, defaultBowl);
       if (!raw || typeof raw !== "object") return base;
       var merged = Object.assign(base, raw);
+      merged.isSuperOver = Boolean(raw.isSuperOver);
+      merged.declared = Boolean(raw.declared);
       merged.extras = Object.assign({ wd: 0, nb: 0, b: 0, lb: 0 }, raw.extras || {});
       merged.batting = Array.isArray(raw.batting) ? raw.batting : [];
       merged.bowling = Array.isArray(raw.bowling) ? raw.bowling : [];
       merged.fow = Array.isArray(raw.fow) ? raw.fow : [];
       merged.ballLog = Array.isArray(raw.ballLog) ? raw.ballLog : [];
-      merged.maxOvers = Number(merged.maxOvers) || 20;
+      merged.maxOvers = merged.isSuperOver ? 1 : (Number(merged.maxOvers) || 20);
+      merged.maxWickets = merged.isSuperOver ? 2 : (Number(merged.maxWickets) || 10);
       merged.runs = Number(merged.runs) || 0;
       merged.wickets = Number(merged.wickets) || 0;
       merged.legalBalls = Number(merged.legalBalls) || 0;
@@ -866,6 +933,37 @@
       merged.manualBatDelta = (raw.manualBatDelta && typeof raw.manualBatDelta === "object") ? raw.manualBatDelta : {};
       merged.manualBowlDelta = (raw.manualBowlDelta && typeof raw.manualBowlDelta === "object") ? raw.manualBowlDelta : {};
       return merged;
+    }
+
+    function normalizeSuperOver(raw, idx) {
+      var base = createEmptySuperOver((idx || 0) + 1, "B");
+      if (!raw || typeof raw !== "object") return base;
+      var so = Object.assign(base, raw);
+      so.num = Number(raw.num) || ((idx || 0) + 1);
+      so.status = raw.status || "live";
+      so.winner = raw.winner ? String(raw.winner) : "";
+      so.resultNote = raw.resultNote || "";
+      var rawPlay = (raw.playing && typeof raw.playing === "object") ? raw.playing : {};
+      so.playing = {
+        A: {
+          batters: Array.isArray(rawPlay.A && rawPlay.A.batters) ? rawPlay.A.batters.slice(0, 3) : [],
+          bowler: (rawPlay.A && rawPlay.A.bowler) ? String(rawPlay.A.bowler) : ""
+        },
+        B: {
+          batters: Array.isArray(rawPlay.B && rawPlay.B.batters) ? rawPlay.B.batters.slice(0, 3) : [],
+          bowler: (rawPlay.B && rawPlay.B.bowler) ? String(rawPlay.B.bowler) : ""
+        }
+      };
+      var i1 = normalizeInnings(raw.innings1, "B", "A");
+      i1.isSuperOver = true; i1.maxOvers = 1; i1.maxWickets = 2;
+      var i2Bat = i1.batSide === "A" ? "B" : "A";
+      var i2 = normalizeInnings(raw.innings2, i2Bat, i1.batSide);
+      i2.isSuperOver = true; i2.maxOvers = 1; i2.maxWickets = 2;
+      i2.batSide = i2Bat;
+      i2.bowlSide = i1.batSide;
+      so.innings1 = i1;
+      so.innings2 = i2;
+      return so;
     }
 
     function normalizePublicState(raw) {
@@ -880,6 +978,12 @@
         var m = Object.assign(createDefaultMatchState(d), rawMatches[d.id] || {});
         m.innings1 = normalizeInnings(m.innings1, "A", "B");
         m.innings2 = normalizeInnings(m.innings2, "B", "A");
+        // Strictly guarantee Innings 2 batting side is opposite of Innings 1
+        m.innings2.batSide = m.innings1.batSide === "A" ? "B" : "A";
+        m.innings2.bowlSide = m.innings1.batSide;
+        m.superOvers = Array.isArray(rawMatches[d.id] && rawMatches[d.id].superOvers)
+          ? rawMatches[d.id].superOvers.map(function (so, idx) { return normalizeSuperOver(so, idx); })
+          : [];
         m.manualHistory = Array.isArray(m.manualHistory) ? m.manualHistory : [];
         state.matches[d.id] = m;
       }
@@ -975,6 +1079,18 @@
       };
     }
 
+    function getSuperOverScoreBadgeText(so, teams) {
+      if (!so) return "";
+      var s1Name = so.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+      var s2Name = so.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+      return "SO" + (so.num > 1 ? " #" + so.num : "") + ": " + s1Name + " " + so.innings1.runs + "/" + so.innings1.wickets + " (" + so.innings1.overs + ") vs " + s2Name + " " + so.innings2.runs + "/" + so.innings2.wickets + " (" + so.innings2.overs + ")";
+    }
+
+    function getLatestSuperOver(st) {
+      if (!st || !Array.isArray(st.superOvers) || !st.superOvers.length) return null;
+      return st.superOvers[st.superOvers.length - 1];
+    }
+
     function getMatchResultSummary(def, st, teams) {
       if (st.status === "both_absent") return "Match Void — Both Teams Absent";
       if (st.status === "walkover" && st.winner) {
@@ -997,6 +1113,16 @@
           }
         }
         return (winTeam ? winTeam.name : "Winner") + " won the match";
+      }
+      if (st.status === "tied") {
+        var lastSo = getLatestSuperOver(st);
+        if (lastSo && lastSo.status === "tied") {
+          return "⚡ Super Over #" + lastSo.num + " Tied (" + lastSo.innings1.runs + " each) — Start Super Over #" + (lastSo.num + 1);
+        }
+        if (lastSo && (hasInningsStarted(lastSo.innings1) || hasInningsStarted(lastSo.innings2))) {
+          return "⚡ SUPER OVER LIVE • " + getSuperOverScoreBadgeText(lastSo, teams);
+        }
+        return st.resultNote || ("⚡ Match Tied (" + (st.innings1 ? st.innings1.runs : 0) + " each) — Super Over Required");
       }
       if (st.status === "live") {
         if (st.tossWinner) {
@@ -1065,8 +1191,11 @@
       } else if (currentRole === "entry") {
         body.classList.remove("public-protected", "privacy-blur");
         if (badge) {
+          var vLabel = (currentScorerVenues && currentScorerVenues.length && currentScorerVenues.indexOf("ALL") === -1)
+            ? (" (" + currentScorerVenues.join(", ") + ")")
+            : "";
           badge.className = "px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/40 text-xs font-extrabold flex items-center gap-1.5";
-          badge.innerHTML = "<span>✍️</span> <span>Data Entry User</span>";
+          badge.innerHTML = "<span>✍️</span> <span>Scorer" + escapeHtml(vLabel) + "</span>";
         }
       } else {
         body.classList.remove("public-protected", "privacy-blur");
@@ -1110,8 +1239,11 @@
     window.setDemoRole = function (role) {
       if (firebaseActive) return;
       currentRole = role;
+      if (role === "admin") currentScorerVenues = ["ALL"];
+      else if (role === "entry") currentScorerVenues = ["SBN"];
+      else currentScorerVenues = [];
       applyRoleUI();
-      showToast("Switched to " + (role === "admin" ? "Admin (Full Access)" : role === "entry" ? "Data Entry User" : "Public View-Only"));
+      showToast("Switched to " + (role === "admin" ? "Admin (Full Access)" : role === "entry" ? "Data Entry User (SBN)" : "Public View-Only"));
     };
 
     window.dismissPrivacyBlur = function () {
@@ -1359,6 +1491,9 @@
               publicState = normalizePublicState(snap.data());
               safeStorageSet(LOCAL_PUBLIC_KEY, JSON.stringify(publicState));
               renderAll();
+              if (activeModalMatchId && modalScoringMode === "superover" && !soEditingBallIndex && soEditingBallIndex !== 0) {
+                renderMatchModal();
+              }
             }
           }, function (err) {
             var connErr = document.getElementById("connection-badge");
@@ -1375,13 +1510,34 @@
               var em = user.email.toLowerCase().trim();
               var adminList = ADMIN_EMAILS.map(function (x) { return x.toLowerCase().trim(); });
               var entryList = DATA_ENTRY_EMAILS.map(function (x) { return x.toLowerCase().trim(); });
-              if (adminList.indexOf(em) !== -1) currentRole = "admin";
-              else if (entryList.length === 0 || entryList.indexOf(em) !== -1) currentRole = "entry";
-              else currentRole = "public";
+              if (adminList.indexOf(em) !== -1) {
+                currentRole = "admin";
+                currentScorerVenues = ["ALL"];
+              } else {
+                currentScorerVenues = [];
+                Object.keys(VENUE_SCORERS).forEach(function (vCode) {
+                  var allowed = (VENUE_SCORERS[vCode] || []).map(function (x) { return x.toLowerCase().trim(); });
+                  if (allowed.indexOf(em) !== -1) currentScorerVenues.push(vCode);
+                });
+                if (currentScorerVenues.length) {
+                  currentRole = "entry";
+                } else if (entryList.indexOf(em) !== -1) {
+                  currentRole = "entry";
+                  currentScorerVenues = ["ALL"];
+                } else {
+                  currentRole = "public";
+                }
+              }
 
               if (authBtn) {
                 authBtn.textContent = "Sign Out (" + em.split("@")[0] + ")";
-                authBtn.onclick = function () { fbAuth.signOut(); };
+                authBtn.onclick = function () {
+                  clearLoginForm();
+                  fbAuth.signOut().then(function () {
+                    clearLoginForm();
+                    showToast("Signed out — email & password cleared.");
+                  });
+                };
               }
               if (isScorer()) {
                 fbDb.collection("tournaments").doc("pdusu_2026_fees").get().then(function (snap) {
@@ -1393,6 +1549,8 @@
               }
             } else {
               currentRole = "public";
+              currentScorerVenues = [];
+              clearLoginForm();
               if (authBtn) {
                 authBtn.textContent = "Organizer Login";
                 authBtn.onclick = window.openAuthModal;
@@ -1406,11 +1564,32 @@
         });
     }
 
+    function clearLoginForm() {
+      var emailEl = document.getElementById("login-email");
+      var passEl = document.getElementById("login-password");
+      var errBox = document.getElementById("login-error-box");
+      if (emailEl) {
+        emailEl.value = "";
+        emailEl.defaultValue = "";
+      }
+      if (passEl) {
+        passEl.value = "";
+        passEl.defaultValue = "";
+      }
+      if (errBox) {
+        errBox.textContent = "";
+        errBox.classList.add("hidden");
+      }
+    }
+
     window.openAuthModal = function () {
+      clearLoginForm();
       var m = document.getElementById("auth-modal");
       if (m) m.classList.remove("hidden");
+      setTimeout(clearLoginForm, 50);
     };
     window.closeAuthModal = function () {
+      clearLoginForm();
       var m = document.getElementById("auth-modal");
       if (m) m.classList.add("hidden");
     };
@@ -1427,7 +1606,7 @@
       }
       fbAuth.signInWithEmailAndPassword(email, pass)
         .then(function () {
-          if (errBox) errBox.classList.add("hidden");
+          clearLoginForm();
           window.closeAuthModal();
           showToast("Signed in successfully!");
         })
@@ -1506,6 +1685,22 @@
       var modal = document.getElementById("public-result-modal");
       if (!card || !modal) return;
 
+      var soPopupHtml = (Array.isArray(st.superOvers) && st.superOvers.length) ? (
+        '<div class="space-y-2">' +
+          st.superOvers.map(function (so) {
+            var s1N = so.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+            var s2N = so.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+            return '<div class="p-3 rounded-xl bg-amber-50 border-2 border-amber-300">' +
+              '<div class="text-[10px] font-black uppercase text-amber-800 mb-1">⚡ Super Over' + (so.num > 1 ? ' #' + so.num : '') + (so.status === "tied" ? ' (TIED)' : '') + '</div>' +
+              '<div class="grid grid-cols-2 gap-2 text-xs">' +
+                '<div><span class="font-bold text-navy-900">' + escapeHtml(s1N) + '</span><div class="text-sm font-black text-saffron-600">' + so.innings1.runs + '/' + so.innings1.wickets + ' <span class="text-[10px] text-slate-600">(' + escapeHtml(so.innings1.overs) + ' Ov)</span></div></div>' +
+                '<div><span class="font-bold text-navy-900">' + escapeHtml(s2N) + '</span><div class="text-sm font-black text-navy-900">' + so.innings2.runs + '/' + so.innings2.wickets + ' <span class="text-[10px] text-slate-600">(' + escapeHtml(so.innings2.overs) + ' Ov)</span></div></div>' +
+              '</div>' +
+            '</div>';
+          }).join("") +
+        '</div>'
+      ) : "";
+
       card.innerHTML =
         '<div class="bg-gradient-to-r from-navy-950 via-navy-900 to-emerald-900 text-white px-5 py-4 flex items-center justify-between gap-2">' +
           '<div>' +
@@ -1531,6 +1726,7 @@
               '<div class="text-base font-black text-navy-900 mt-0.5">' + inn2.runs + '/' + inn2.wickets + ' <span class="text-xs font-bold text-slate-600">(' + escapeHtml(inn2.overs) + ' Ov)</span></div>' +
             '</div>' +
           '</div>' +
+          soPopupHtml +
           (st.pom
             ? '<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2.5">' +
                 '<span class="text-xl">🏅</span>' +
@@ -1573,7 +1769,7 @@
 
       var filtered = MATCH_DEFINITIONS.filter(function (def) {
         var st = publicState.matches[def.id];
-        if (liveStripFilter === "live") return st.status === "live";
+        if (liveStripFilter === "live") return st.status === "live" || st.status === "tied";
         if (liveStripFilter === "upcoming") return st.status === "upcoming" && !st.winner;
         if (liveStripFilter === "completed") return Boolean(st.winner) || st.status === "completed" || st.status === "walkover" || st.status === "both_absent";
         return true;
@@ -1588,9 +1784,10 @@
           var teams = resolveMatchTeams(def.id);
           var isSel = def.id === selectedHeroMatchId;
           var badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-[10px]">UPCOMING</span>';
-          if (st.status === "live") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold text-[10px] inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE</span>';
+          if (st.status === "tied") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-amber-500 text-white font-extrabold text-[10px] inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>TIE • SO</span>';
+          else if (st.status === "live") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold text-[10px] inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE</span>';
           else if (st.status === "walkover") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 font-extrabold text-[10px]">WALKOVER</span>';
-          else if (st.winner || st.status === "completed") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">RESULT</span>';
+          else if (st.winner || st.status === "completed") badgeHtml = '<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">' + (st.superOvers && st.superOvers.length ? 'SO RESULT' : 'RESULT') + '</span>';
 
           return (
             '<div onclick="window.selectHeroMatch(\'' + def.id + '\')" class="min-w-[260px] max-w-[260px] rounded-xl border ' +
@@ -1635,11 +1832,22 @@
       var inn1 = normalizeInnings(st.innings1, "A", "B");
       var inn2 = normalizeInnings(st.innings2, "B", "A");
       var hasInn2 = (inn2.runs > 0 || inn2.wickets > 0 || inn2.legalBalls > 0 || inn2.batting.length > 0);
-      var activeInn = hasInn2 ? inn2 : inn1;
+      var latestSo = getLatestSuperOver(st);
+      var soHasInn2 = latestSo && (hasInningsStarted(latestSo.innings2) || isInningsConcluded(latestSo.innings1) || latestSo.innings1.declared);
+      var isSoActiveHero = Boolean(latestSo && st.status === "tied");
+      var activeInn = isSoActiveHero ? (soHasInn2 ? latestSo.innings2 : latestSo.innings1) : (hasInn2 ? inn2 : inn1);
       var crr = activeInn.legalBalls > 0 ? ((activeInn.runs / activeInn.legalBalls) * 6).toFixed(2) : "0.00";
 
       var targetHtml = "";
-      if (hasInn2 && inn1.runs > 0 && !st.winner) {
+      if (isSoActiveHero && latestSo && hasInningsStarted(latestSo.innings1) && soHasInn2 && !st.winner) {
+        var soTarget = latestSo.innings1.runs + 1;
+        var soNeed = Math.max(0, soTarget - latestSo.innings2.runs);
+        var soRemBalls = Math.max(0, 6 - latestSo.innings2.legalBalls);
+        targetHtml = '<div class="mt-2.5 inline-flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-xl bg-amber-400/25 border border-amber-300/40 text-xs font-extrabold text-amber-200">' +
+          '<span>⚡ SO' + (latestSo.num > 1 ? ' #' + latestSo.num : '') + ' Target: ' + soTarget + '</span>' +
+          '<span>Need ' + soNeed + ' run' + (soNeed === 1 ? '' : 's') + ' in ' + soRemBalls + ' ball' + (soRemBalls === 1 ? '' : 's') + '</span>' +
+        '</div>';
+      } else if (hasInn2 && inn1.runs > 0 && !st.winner && st.status !== "tied") {
         var target = inn1.runs + 1;
         var need = Math.max(0, target - inn2.runs);
         var maxBalls = (inn2.maxOvers || 20) * 6;
@@ -1652,11 +1860,24 @@
         '</div>';
       }
 
+      if (Array.isArray(st.superOvers) && st.superOvers.length) {
+        targetHtml += '<div class="mt-2 flex flex-wrap gap-2">' +
+          st.superOvers.map(function (so) {
+            return '<span class="px-2.5 py-1 rounded-lg bg-amber-500/25 border border-amber-300/40 text-[11px] font-extrabold text-amber-200">⚡ ' + escapeHtml(getSuperOverScoreBadgeText(so, teams)) + '</span>';
+          }).join("") +
+        '</div>';
+      }
+
       var isLockedHero = isMatchLockedForScorer(st);
+      var canScoreThisHero = canScoreVenue(def.venue);
       var editButtonHtml = isScorer()
-        ? (isLockedHero && !isAdmin()
-            ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-slate-700/80 text-slate-300 border border-slate-500 text-xs font-bold cursor-not-allowed">🔒 Completed (Admin Only)</button>'
-            : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl ' + (isLockedHero ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white text-xs font-extrabold shadow-sm cursor-pointer">' + (isLockedHero ? '👑 Admin Edit Result / Scorecard' : '✏️ Update Score / Ball-by-Ball') + '</button>')
+        ? (!canScoreThisHero
+            ? '<span class="px-3 py-1.5 rounded-xl bg-slate-700/70 text-slate-300 border border-slate-500 text-xs font-bold">🔒 ' + escapeHtml(def.venue) + ' Scorer Only</span>'
+            : (isLockedHero && !isAdmin()
+                ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-slate-700/80 text-slate-300 border border-slate-500 text-xs font-bold cursor-not-allowed">🔒 Completed (Admin Only)</button>'
+                : st.status === "tied"
+                  ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-black shadow-sm cursor-pointer">⚡ Score Super Over (Ball-by-Ball)</button>'
+                  : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl ' + (isLockedHero ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white text-xs font-extrabold shadow-sm cursor-pointer">' + (isLockedHero ? '👑 Admin Edit Result / Scorecard' : '✏️ Update Score / Ball-by-Ball') + '</button>'))
         : '';
 
       var isMatchComplete = (st.status === "completed" || st.status === "walkover" || st.status === "both_absent" || Boolean(st.winner));
@@ -1667,14 +1888,25 @@
           '<div class="flex items-start sm:items-center gap-2.5">' +
             '<span class="text-xl shrink-0">🏆</span>' +
             '<div>' +
-              '<div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Match Completed • Official Result</div>' +
+              '<div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Match Completed • Official Result' + (st.superOvers && st.superOvers.length ? ' (Via Super Over)' : '') + '</div>' +
               '<div class="text-sm sm:text-base font-black text-white leading-snug">' + escapeHtml(resultSummaryText) + '</div>' +
               (st.pom ? '<div class="text-xs font-bold text-amber-200 mt-0.5">🏅 Player of the Match: ' + escapeHtml(st.pom) + '</div>' : '') +
             '</div>' +
           '</div>' +
           '<button type="button" onclick="window.openMatchResultPopup(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold border border-white/25 cursor-pointer shrink-0">🏆 View Result Popup</button>' +
         '</div>'
-      ) : "";
+      ) : (st.status === "tied" ? (
+        '<div class="px-4 py-3.5 bg-gradient-to-r from-amber-500 via-orange-600 to-navy-900 text-white border-b border-amber-400 flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="flex items-start sm:items-center gap-2.5">' +
+            '<span class="text-xl shrink-0">⚡</span>' +
+            '<div>' +
+              '<div class="text-[10px] font-black uppercase tracking-wider text-amber-100">Scores Level • Tie Breaker</div>' +
+              '<div class="text-sm sm:text-base font-black text-white leading-snug">' + escapeHtml(resultSummaryText) + '</div>' +
+            '</div>' +
+          '</div>' +
+          (isScorer() ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-white text-navy-900 hover:bg-amber-100 text-xs font-black shadow-sm cursor-pointer shrink-0">⚡ Open Super Over Scorer</button>' : '') +
+        '</div>'
+      ) : "");
 
       var creaseHtml = "";
       if (!isMatchComplete && (activeInn.striker || activeInn.nonStriker || activeInn.currentBowler)) {
@@ -1762,12 +1994,37 @@
           '</div>'
         ) : "";
 
-        if (log2.length || log1.length) {
+        var soCommentaryHtml = "";
+        var hasSoLogs = false;
+        if (Array.isArray(st.superOvers) && st.superOvers.length) {
+          st.superOvers.slice().reverse().forEach(function (so) {
+            var sl2 = (so.innings2.ballLog || []).slice().reverse();
+            var sl1 = (so.innings1.ballLog || []).slice().reverse();
+            var s1N = so.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+            var s2N = so.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+            var showSoBlock = sl2.length || sl1.length || st.status === "tied" || so.status === "live" || so.status === "tied";
+            if (showSoBlock) {
+              hasSoLogs = true;
+              if (sl2.length) {
+                soCommentaryHtml += renderBallLogRows(sl2, "⚡ Super Over" + (so.num > 1 ? " #" + so.num : "") + " • 2nd Inn — " + s2N + " (" + so.innings2.runs + "/" + so.innings2.wickets + " in " + so.innings2.overs + " Ov)");
+              }
+              if (sl1.length) {
+                soCommentaryHtml += renderBallLogRows(sl1, "⚡ Super Over" + (so.num > 1 ? " #" + so.num : "") + " • 1st Inn — " + s1N + " (" + so.innings1.runs + "/" + so.innings1.wickets + " in " + so.innings1.overs + " Ov)");
+              }
+              if (!sl1.length && !sl2.length) {
+                soCommentaryHtml += '<div class="px-4 py-3 text-xs text-amber-900 bg-amber-50/70 border-b border-amber-200 font-semibold">⚡ Super Over' + (so.num > 1 ? ' #' + so.num : '') + ' started — awaiting first ball-by-ball entry.</div>';
+              }
+            }
+          });
+        }
+
+        if (hasSoLogs || log2.length || log1.length) {
           subTabContent =
             commentaryResultCard +
+            soCommentaryHtml +
             renderBallLogRows(log2, "2nd Innings Commentary — " + bat2Name + " (" + inn2.runs + "/" + inn2.wickets + " in " + inn2.overs + " Ov)") +
             renderBallLogRows(log1, "1st Innings Commentary — " + bat1Name + " (" + inn1.runs + "/" + inn1.wickets + " in " + inn1.overs + " Ov)");
-        } else if (st.status === "live" || st.status === "completed" || st.status === "walkover" || st.winner || inn1.runs > 0 || inn2.runs > 0) {
+        } else if (st.status === "live" || st.status === "tied" || st.status === "completed" || st.status === "walkover" || st.winner || inn1.runs > 0 || inn2.runs > 0) {
           var updates = [];
           if (st.tossWinner) {
             var tossT = getTeamById(st.tossWinner);
@@ -1779,8 +2036,8 @@
           if (inn2.runs > 0 || inn2.wickets > 0 || inn2.legalBalls > 0) {
             updates.push("🏏 <strong>2nd Innings (" + escapeHtml(bat2Name) + "):</strong> " + inn2.runs + "/" + inn2.wickets + " in " + escapeHtml(inn2.overs) + " overs.");
           }
-          if (st.winner || st.status === "walkover" || st.status === "completed") {
-            updates.push("🏆 <strong>Match Update:</strong> " + escapeHtml(getMatchResultSummary(def, st, teams)) + (st.pom ? " • ⭐ PoM: " + escapeHtml(st.pom) : ""));
+          if (st.winner || st.status === "walkover" || st.status === "completed" || st.status === "tied") {
+            updates.push("⚡ <strong>Match Update:</strong> " + escapeHtml(getMatchResultSummary(def, st, teams)) + (st.pom ? " • ⭐ PoM: " + escapeHtml(st.pom) : ""));
           }
           subTabContent = '<div class="p-4 space-y-2.5 text-xs">' +
             updates.map(function (u) {
@@ -1905,7 +2162,38 @@
           '</div>'
         );
       });
-      return '<div class="p-4 space-y-4">' + sections.join("") + '</div>';
+      var soSections = (Array.isArray(st.superOvers) ? st.superOvers : []).map(function (so) {
+        return [so.innings1, so.innings2].map(function (rawSoInn, sIdx) {
+          var sInn = normalizeInnings(rawSoInn, sIdx === 0 ? "B" : "A", sIdx === 0 ? "A" : "B");
+          var sBatLabel = sInn.batSide === "A" ? teams.shortA : teams.shortB;
+          var sEx = (sInn.extras.wd || 0) + (sInn.extras.nb || 0) + (sInn.extras.b || 0) + (sInn.extras.lb || 0);
+          return '<div class="border-2 border-amber-300 rounded-xl overflow-hidden">' +
+            '<div class="bg-amber-100 px-3.5 py-2 flex justify-between items-center text-xs font-black text-amber-950">' +
+              '<span>⚡ Super Over' + (so.num > 1 ? ' #' + so.num : '') + ' • Innings ' + (sIdx + 1) + ': ' + escapeHtml(sBatLabel) + '</span>' +
+              '<span>' + sInn.runs + '/' + sInn.wickets + ' (' + escapeHtml(sInn.overs) + ' / 1.0 Ov)</span>' +
+            '</div>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+              '<thead class="bg-amber-50/70 text-amber-900 border-b border-amber-200"><tr><th class="py-1.5 px-3">Batter</th><th class="py-1.5 px-3">Dismissal</th><th class="py-1.5 px-2 text-right">R</th><th class="py-1.5 px-2 text-right">B</th><th class="py-1.5 px-2 text-right">4s</th><th class="py-1.5 px-2 text-right">6s</th></tr></thead>' +
+              '<tbody class="divide-y divide-amber-100">' +
+                (sInn.batting.length ? sInn.batting.map(function (b) {
+                  return '<tr><td class="py-1.5 px-3 font-bold text-slate-900">' + escapeHtml(b.name) + '</td><td class="py-1.5 px-3 text-slate-500">' + escapeHtml(b.dismissal || "not out") + '</td><td class="py-1.5 px-2 text-right font-black">' + (b.runs || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.balls || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.fours || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.sixes || 0) + '</td></tr>';
+                }).join("") : '<tr><td colspan="6" class="py-2 px-3 text-slate-400 italic">No Super Over balls bowled yet</td></tr>') +
+              '</tbody></table></div>' +
+            '<div class="px-3.5 py-1.5 bg-amber-50/60 border-t border-amber-200 text-[11px] text-amber-950 flex justify-between">' +
+              '<span><strong>Extras:</strong> ' + sEx + ' (wd ' + (sInn.extras.wd || 0) + ', nb ' + (sInn.extras.nb || 0) + ', b ' + (sInn.extras.b || 0) + ', lb ' + (sInn.extras.lb || 0) + ')</span>' +
+              (sInn.fow.length ? '<span><strong>FoW:</strong> ' + sInn.fow.map(escapeHtml).join(", ") + '</span>' : '') +
+            '</div>' +
+            '<div class="overflow-x-auto border-t border-amber-200"><table class="w-full text-left text-xs">' +
+              '<thead class="bg-amber-50/70 text-amber-900 border-b border-amber-200"><tr><th class="py-1.5 px-3">Bowler</th><th class="py-1.5 px-2 text-right">O</th><th class="py-1.5 px-2 text-right">R</th><th class="py-1.5 px-2 text-right">W</th></tr></thead>' +
+              '<tbody class="divide-y divide-amber-100">' +
+                (sInn.bowling.length ? sInn.bowling.map(function (bw) {
+                  return '<tr><td class="py-1.5 px-3 font-bold text-slate-900">' + escapeHtml(bw.name) + '</td><td class="py-1.5 px-2 text-right">' + escapeHtml(bw.overs) + '</td><td class="py-1.5 px-2 text-right">' + (bw.runs || 0) + '</td><td class="py-1.5 px-2 text-right font-black text-navy-900">' + (bw.wickets || 0) + '</td></tr>';
+                }).join("") : '<tr><td colspan="4" class="py-2 px-3 text-slate-400 italic">No bowling figures</td></tr>') +
+              '</tbody></table></div>' +
+          '</div>';
+        }).join("");
+      });
+      return '<div class="p-4 space-y-4">' + sections.join("") + soSections.join("") + '</div>';
     }
 
     function renderOverByOverAndWormHTML(inn1, inn2, teams) {
@@ -1945,7 +2233,25 @@
         }).join(" ");
       }
 
-      return '<div class="p-4 space-y-4 text-xs">' +
+      var defCur = getMatchDef(selectedHeroMatchId);
+      var stCur = publicState.matches[defCur.id] || {};
+      var soOversHtml = (Array.isArray(stCur.superOvers) ? stCur.superOvers : []).map(function (so) {
+        return [so.innings1, so.innings2].map(function (sInn, sIdx) {
+          if (!sInn.ballLog || !sInn.ballLog.length) return "";
+          var sName = sInn.batSide === "A" ? teams.shortA : teams.shortB;
+          return '<div class="rounded-xl border-2 border-amber-300 overflow-hidden">' +
+            '<div class="bg-amber-100 px-3 py-2 font-black text-amber-950 flex justify-between">' +
+              '<span>⚡ Super Over' + (so.num > 1 ? ' #' + so.num : '') + ' • Inn ' + (sIdx + 1) + ' (' + escapeHtml(sName) + ')</span>' +
+              '<span>' + sInn.runs + '/' + sInn.wickets + ' (' + escapeHtml(sInn.overs) + ' / 1.0 Ov)</span>' +
+            '</div>' +
+            '<div class="px-3 py-2 flex flex-wrap gap-1.5 bg-white">' +
+              sInn.ballLog.map(function (b) { return '<span class="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-amber-950">' + escapeHtml(b.badge) + '</span>'; }).join("") +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }).join("");
+
+      return '<div class="p-4 space-y-4 text-xs">' + soOversHtml +
         '<div class="rounded-xl border border-slate-200 p-3 bg-slate-50">' +
           '<div class="font-black text-navy-900 mb-2">📈 Match Run Worm Comparison</div>' +
           '<svg viewBox="0 0 400 150" class="w-full h-36 bg-white rounded-lg border border-slate-200">' +
@@ -2097,9 +2403,13 @@
                   (isScorer()
                     ? '<div class="flex items-center gap-2 shrink-0">' +
                         (isAdmin() ? '<button type="button" onclick="window.openFixtureEditModal(\'' + mid + '\')" class="font-extrabold text-saffron-600 hover:underline cursor-pointer" title="Admin Only: Change Teams, Date, Time or Place">✏️ Edit</button>' : '') +
-                        (isMatchLockedForScorer(st) && !isAdmin()
-                          ? '<span class="font-bold text-slate-400" title="Completed — Admin Only">🔒 Locked</span>'
-                          : '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold ' + (isMatchLockedForScorer(st) ? 'text-emerald-700' : 'text-navy-900') + ' hover:underline cursor-pointer">' + (isMatchLockedForScorer(st) ? 'Admin Edit' : 'Score') + '</button>') +
+                        (!canScoreVenue(def.venue)
+                          ? '<span class="font-bold text-slate-400" title="Assigned to ' + escapeHtml(def.venue) + ' scorer">🔒 ' + escapeHtml(def.venue) + '</span>'
+                          : (isMatchLockedForScorer(st) && !isAdmin()
+                              ? '<span class="font-bold text-slate-400" title="Completed — Admin Only">🔒 Locked</span>'
+                              : st.status === "tied"
+                                ? '<button type="button" onclick="window.openSuperOverModal(\'' + mid + '\')" class="font-extrabold text-amber-700 hover:underline cursor-pointer">⚡ Super Over</button>'
+                                : '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold ' + (isMatchLockedForScorer(st) ? 'text-emerald-700' : 'text-navy-900') + ' hover:underline cursor-pointer">' + (isMatchLockedForScorer(st) ? 'Admin Edit' : 'Score') + '</button>')) +
                       '</div>'
                     : '<button type="button" onclick="window.selectHeroMatch(\'' + mid + '\'); window.switchTab(\'live\');" class="font-bold text-saffron-600 hover:underline cursor-pointer shrink-0">View</button>') +
                 '</div>' +
@@ -2266,7 +2576,7 @@
         var vInfo = getMatchVenueInfo(def);
         if (fDate !== "ALL" && def.date !== fDate) return false;
         if (fVenue !== "ALL" && def.venue !== fVenue) return false;
-        if (fStatus === "live" && st.status !== "live") return false;
+        if (fStatus === "live" && st.status !== "live" && st.status !== "tied") return false;
         if (fStatus === "upcoming" && (st.status !== "upcoming" || st.winner)) return false;
         if (fStatus === "completed" && !st.winner && st.status !== "completed" && st.status !== "walkover" && st.status !== "both_absent") return false;
         if (q) {
@@ -2301,9 +2611,13 @@
             '<div class="flex gap-2">' +
               '<button type="button" onclick="window.selectHeroMatch(\'' + def.id + '\'); window.switchTab(\'live\');" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold cursor-pointer">Live Center</button>' +
               (isScorer()
-                ? (isMatchLockedForScorer(st) && !isAdmin()
-                    ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-500 font-bold cursor-not-allowed">🔒 Admin Only</button>'
-                    : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg ' + (isMatchLockedForScorer(st) ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white font-extrabold cursor-pointer">' + (isMatchLockedForScorer(st) ? '👑 Admin Edit' : 'Update Match') + '</button>')
+                ? (!canScoreVenue(def.venue)
+                    ? '<span class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 font-bold border border-slate-200">🔒 ' + escapeHtml(def.venue) + ' Only</span>'
+                    : (isMatchLockedForScorer(st) && !isAdmin()
+                        ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-500 font-bold cursor-not-allowed">🔒 Admin Only</button>'
+                        : st.status === "tied"
+                          ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">⚡ Super Over</button>'
+                          : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg ' + (isMatchLockedForScorer(st) ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white font-extrabold cursor-pointer">' + (isMatchLockedForScorer(st) ? '👑 Admin Edit' : 'Update Match') + '</button>'))
                 : '') +
             '</div>' +
           '</div>' +
@@ -2466,7 +2780,10 @@
     };
 
     window.fillSampleSquad = function (allTeams) {
-      if (!isScorer()) return;
+      if (!isAdmin()) {
+        showToast("Only Admin can fill sample XI rosters", "warn");
+        return;
+      }
       var sampleNames = [
         "Rohit Sharma", "Aarav Verma", "Vikram Singh", "Karan Yadav", "Deepak Jangid",
         "Manish Jat", "Sandeep Choudhary", "Ankit Meena", "Rahul Gurjar", "Pradeep Kumawat", "Vikas Saini"
@@ -2513,7 +2830,7 @@
 
         if (st.status === "walkover") {
           walkovers++;
-        } else if (st.status === "completed" || st.status === "live" || st.winner) {
+        } else if (st.status === "completed" || st.status === "live" || st.status === "tied" || st.winner) {
           matchesPlayed++;
         }
 
@@ -2755,16 +3072,59 @@
     // =========================================================================
     // 8. DUAL-MODE MATCH MODAL (MANUAL DEFAULT + 20-STEP REVISION UNDO)
     // =========================================================================
+    function canAccessSuperOverMode(st) {
+      if (!st) return false;
+      if (isAdmin()) return true;
+      if (st.status === "tied") return true;
+      if (Array.isArray(st.superOvers) && st.superOvers.length > 0) return true;
+      var i1 = normalizeInnings(st.innings1, "A", "B");
+      var i2 = normalizeInnings(st.innings2, "B", "A");
+      return hasInningsStarted(i1) && hasInningsStarted(i2) && i1.runs === i2.runs && (isInningsConcluded(i2) || Boolean(i2.declared));
+    }
+
     window.openMatchModal = function (matchId) {
       var stTarget = publicState.matches[matchId];
-      if (!requireMatchEditPermission(stTarget)) return;
+      if (!requireMatchEditPermission(stTarget, matchId)) return;
       activeModalMatchId = matchId;
-      modalScoringMode = "manual"; // Manual Scorecard opens first by default
+      selectedHeroMatchId = matchId;
+      modalScoringMode = (stTarget.status === "tied") ? "superover" : "manual";
       activeManualInningsNum = 1;
+      activeLiveInningsNum = (isFirstInningsClosed(stTarget) && !isInningsConcluded(stTarget.innings2)) ? 2 : 1;
+      activeSuperOverIdx = (stTarget.superOvers && stTarget.superOvers.length) ? stTarget.superOvers.length - 1 : 0;
+      activeSuperOverInningsNum = 1;
+      if (stTarget.superOvers && stTarget.superOvers[activeSuperOverIdx] && isSOFirstInningsClosed(stTarget.superOvers[activeSuperOverIdx])) {
+        activeSuperOverInningsNum = 2;
+      }
       bowlerChangePromptActive = false;
       autoSwitchNoticeBanner = "";
+      soAutoSwitchNoticeBanner = "";
       showWicketBox = false;
       editingBallIndex = null;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      var m = document.getElementById("match-modal");
+      if (m) m.classList.remove("hidden");
+      renderMatchModal();
+    };
+
+    window.openSuperOverModal = function (matchId) {
+      var stTarget = publicState.matches[matchId];
+      if (!requireMatchEditPermission(stTarget, matchId)) return;
+      if (!canAccessSuperOverMode(stTarget) && !isAdmin()) {
+        showToast("Super Over opens automatically only when match scores are equal (Tie)!", "warn");
+        return;
+      }
+      activeModalMatchId = matchId;
+      selectedHeroMatchId = matchId;
+      modalScoringMode = "superover";
+      activeSuperOverIdx = (stTarget.superOvers && stTarget.superOvers.length) ? stTarget.superOvers.length - 1 : 0;
+      activeSuperOverInningsNum = 1;
+      if (stTarget.superOvers && stTarget.superOvers[activeSuperOverIdx] && isSOFirstInningsClosed(stTarget.superOvers[activeSuperOverIdx])) {
+        activeSuperOverInningsNum = 2;
+      }
+      soAutoSwitchNoticeBanner = "";
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
       var m = document.getElementById("match-modal");
       if (m) m.classList.remove("hidden");
       renderMatchModal();
@@ -2776,15 +3136,32 @@
       activeModalMatchId = null;
       showWicketBox = false;
       editingBallIndex = null;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
       renderAll();
     };
 
     window.switchModalScoringMode = function (mode) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (mode === "superover" && !canAccessSuperOverMode(st) && !isAdmin()) {
+        showToast("Super Over is restricted to tied matches (equal scores after 2nd innings)!", "warn");
+        return;
+      }
+      if (mode === "ball" && activeLiveInningsNum === 2 && !isFirstInningsClosed(st)) {
+        activeLiveInningsNum = 1;
+      }
+      if (mode === "manual" && activeManualInningsNum === 2 && !isFirstInningsClosed(st)) {
+        activeManualInningsNum = 1;
+      }
       modalScoringMode = mode;
       bowlerChangePromptActive = false;
       autoSwitchNoticeBanner = "";
+      soAutoSwitchNoticeBanner = "";
       showWicketBox = false;
       editingBallIndex = null;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
       renderMatchModal();
     };
 
@@ -2802,7 +3179,8 @@
           pom: st.pom,
           resultNote: st.resultNote,
           innings1: cloneObj(st.innings1),
-          innings2: cloneObj(st.innings2)
+          innings2: cloneObj(st.innings2),
+          superOvers: cloneObj(st.superOvers || [])
         }
       });
       if (st.manualHistory.length > 20) st.manualHistory.shift();
@@ -2856,8 +3234,10 @@
       document.getElementById("modal-match-title").textContent = teams.labelA + " vs " + teams.labelB;
       document.getElementById("modal-match-meta").textContent = def.date + " • " + def.time + " • " + getMatchVenueInfo(def).fullName;
 
+      var soAllowed = canAccessSuperOverMode(st);
       var bMan = document.getElementById("mode-btn-manual");
       var bBall = document.getElementById("mode-btn-ball");
+      var bSo = document.getElementById("mode-btn-superover");
       if (bMan && bBall) {
         bMan.className = modalScoringMode === "manual"
           ? "px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-navy-900 text-white cursor-pointer"
@@ -2865,6 +3245,18 @@
         bBall.className = modalScoringMode === "ball"
           ? "px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-600 text-white cursor-pointer"
           : "px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-navy-900 cursor-pointer";
+      }
+      if (bSo) {
+        if (modalScoringMode === "superover") {
+          bSo.className = "px-3.5 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-navy-950 shadow-sm cursor-pointer";
+          bSo.textContent = "⚡ Super Over (Ball-by-Ball)";
+        } else if (soAllowed) {
+          bSo.className = "px-3.5 py-1.5 rounded-lg text-xs font-black bg-amber-100 text-amber-900 border border-amber-400 hover:bg-amber-200 cursor-pointer";
+          bSo.textContent = isAdmin() ? "⚡ Super Over (Admin)" : "⚡ Super Over (Ready)";
+        } else {
+          bSo.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 cursor-not-allowed";
+          bSo.textContent = "🔒 Super Over (Tie Only)";
+        }
       }
 
       var undoBar = document.getElementById("modal-undo-toolbar");
@@ -2883,6 +3275,23 @@
         ) : '<span class="text-[11px] text-slate-400 font-semibold">Up to 20 manual revision checkpoints kept automatically</span>';
 
         body.innerHTML = buildManualScorecardEditorHTML(def, st, teams);
+      } else if (modalScoringMode === "superover") {
+        var soList = Array.isArray(st.superOvers) ? st.superOvers : [];
+        var curSo = soList[activeSuperOverIdx] || null;
+        var soInn = curSo ? (activeSuperOverInningsNum === 1 ? curSo.innings1 : curSo.innings2) : null;
+        var soCount = soInn ? (soInn.ballLog || []).length : 0;
+        var soRewindOpts = [];
+        for (var sn = 1; sn <= Math.min(20, soCount); sn++) {
+          soRewindOpts.push('<option value="' + sn + '">Rewind ' + sn + ' SO ball' + (sn > 1 ? 's' : '') + '</option>');
+        }
+        undoBar.innerHTML = (soInn && soCount > 0) ? (
+          '<button type="button" onclick="window.rewindSOBalls(1)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold cursor-pointer">↶ Undo 1 SO Ball</button>' +
+          '<select onchange="if(this.value){window.rewindSOBalls(Number(this.value));}" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-bold">' +
+            '<option value="">Rewind SO Balls...</option>' + soRewindOpts.join("") +
+          '</select>'
+        ) : '<span class="text-[11px] text-amber-800 font-bold">⚡ Super Over: 1 Over (6 legal balls) or 2 Wickets per side</span>';
+
+        body.innerHTML = buildSuperOverScorerHTML(def, st, teams);
       } else {
         var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
         var bCount = (inn.ballLog || []).length;
@@ -2949,16 +3358,40 @@
           '</tr>';
         }).join("");
 
+        var firstBatNameMan = st.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+        var inn1StartedMan = hasInningsStarted(st.innings1);
+        var inn1LockedByProgress = (innIdx === 1 && inn1StartedMan && !isAdmin());
+        var batSideControl = innIdx === 1
+          ? '<select id="man-batside-1" onchange="window.syncManualSides(1)"' + (inn1LockedByProgress ? ' disabled' : '') + ' class="px-2.5 py-1 rounded-lg border border-slate-300 ' + (inn1LockedByProgress ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white') + ' font-bold">' +
+              '<option value="A"' + (inn.batSide === "A" ? ' selected' : '') + '>' + escapeHtml(teams.shortA) + '</option>' +
+              '<option value="B"' + (inn.batSide === "B" ? ' selected' : '') + '>' + escapeHtml(teams.shortB) + '</option>' +
+            '</select>'
+          : '<select id="man-batside-2" disabled class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 font-bold cursor-not-allowed" title="Restricted: Cannot be same as 1st Batting Team">' +
+              '<option value="' + escapeHtml(inn.batSide) + '" selected>🔒 ' + escapeHtml(inn.batSide === "A" ? teams.shortA : teams.shortB) + '</option>' +
+            '</select>' +
+            '<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">1st Batting Team (' + escapeHtml(firstBatNameMan) + ') Restricted</span>';
+
+        var declareBtnMan = "";
+        if (innIdx === 1 && !isInningsConcluded(st.innings1)) {
+          if (st.innings1.declared) {
+            declareBtnMan = !hasInningsStarted(st.innings2)
+              ? '<button type="button" onclick="window.reopenFirstInnings()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold cursor-pointer">↺ Re-open 1st Innings</button>'
+              : '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">✓ 1st Innings Closed</span>';
+          } else {
+            declareBtnMan = '<button type="button" onclick="window.closeFirstInningsManually()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold cursor-pointer">🏁 Close / Declare 1st Inn</button>';
+          }
+        }
+
         return (
           '<div class="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-3">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<h4 class="text-xs font-black uppercase tracking-wider text-navy-900">Innings ' + innIdx + ' Final / Manual Scorecard</h4>' +
-              '<div class="flex items-center gap-2 text-xs">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<h4 class="text-xs font-black uppercase tracking-wider text-navy-900">Innings ' + innIdx + ' Final / Manual Scorecard</h4>' +
+                declareBtnMan +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-2 text-xs">' +
                 '<label class="font-bold">Batting Side:</label>' +
-                '<select id="man-batside-' + innIdx + '" onchange="window.syncManualSides(' + innIdx + ')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold">' +
-                  '<option value="A"' + (inn.batSide === "A" ? ' selected' : '') + '>' + escapeHtml(teams.shortA) + '</option>' +
-                  '<option value="B"' + (inn.batSide === "B" ? ' selected' : '') + '>' + escapeHtml(teams.shortB) + '</option>' +
-                '</select>' +
+                batSideControl +
               '</div>' +
             '</div>' +
             '<div class="grid grid-cols-3 sm:grid-cols-7 gap-2 text-xs">' +
@@ -3010,7 +3443,7 @@
       return (
         '<div class="space-y-4 text-xs">' +
           adminLockedBanner +
-          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-amber-50/80 p-3 rounded-2xl border border-amber-200">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-amber-50/80 p-3 rounded-2xl border border-amber-200">' +
             '<div class="sm:col-span-2">' +
               '<label class="block font-bold text-amber-950 mb-1">🪙 Toss Winner</label>' +
               '<select id="man-toss-winner" onchange="window.updateManualToss()" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold text-navy-900">' +
@@ -3024,6 +3457,10 @@
                 '<option value="Bowl"' + (st.tossDecision === "Bowl" ? ' selected' : '') + '>Opted to Bowl</option>' +
               '</select>' +
             '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-amber-950 mb-1">⏱️ Over Limit</label>' +
+              '<input id="man-maxovers" type="number" min="1" max="200" step="1" value="' + getInningsOverLimit(st.innings1) + '" onchange="window.onManualScoreInput(activeManualInningsNum, false)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold text-navy-900" />' +
+            '</div>' +
           '</div>' +
 
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">' +
@@ -3032,6 +3469,7 @@
               '<select id="man-status" onchange="window.onManualScoreInput(activeManualInningsNum, false)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
                 '<option value="upcoming"' + (st.status === "upcoming" ? ' selected' : '') + '>Upcoming</option>' +
                 '<option value="live"' + (st.status === "live" ? ' selected' : '') + '>Live In Progress</option>' +
+                '<option value="tied"' + (st.status === "tied" ? ' selected' : '') + '>Tied (Super Over Required)</option>' +
                 '<option value="completed"' + (st.status === "completed" ? ' selected' : '') + '>Completed (Normal)</option>' +
                 '<option value="walkover"' + (st.status === "walkover" ? ' selected' : '') + '>Walkover (Team Absent)</option>' +
                 '<option value="both_absent"' + (st.status === "both_absent" ? ' selected' : '') + '>Both Teams Absent</option>' +
@@ -3061,12 +3499,13 @@
           (function () {
             var mInn1Name = st.innings1.batSide === "A" ? teams.shortA : teams.shortB;
             var mInn2Name = st.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+            var mInn2Unlocked = isFirstInningsClosed(st);
             var mActiveInn = activeManualInningsNum === 1 ? st.innings1 : st.innings2;
             var mActiveBatName = mActiveInn.batSide === "A" ? teams.shortA : teams.shortB;
             return '<div class="flex flex-wrap items-center justify-between gap-2 bg-navy-900 text-white p-3.5 rounded-2xl">' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 '<button id="man-pill-1" type="button" onclick="window.setManualInningsNum(1)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeManualInningsNum === 1 ? 'bg-saffron-500 text-white' : 'bg-white/10 text-slate-300 hover:bg-white/20') + '">1st Inn: ' + escapeHtml(mInn1Name) + ' (' + st.innings1.runs + '/' + st.innings1.wickets + ')</button>' +
-                '<button id="man-pill-2" type="button" onclick="window.setManualInningsNum(2)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeManualInningsNum === 2 ? 'bg-saffron-500 text-white' : 'bg-white/10 text-slate-300 hover:bg-white/20') + '">2nd Inn: ' + escapeHtml(mInn2Name) + ' (' + st.innings2.runs + '/' + st.innings2.wickets + ')</button>' +
+                '<button id="man-pill-2" type="button" onclick="window.setManualInningsNum(2)" class="px-3 py-1.5 rounded-xl font-extrabold ' + (activeManualInningsNum === 2 ? 'bg-saffron-500 text-white cursor-pointer' : (mInn2Unlocked ? 'bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer' : 'bg-white/5 text-slate-400 border border-white/15 cursor-not-allowed')) + '">' + (mInn2Unlocked ? '' : '🔒 ') + '2nd Inn: ' + escapeHtml(mInn2Name) + ' (' + st.innings2.runs + '/' + st.innings2.wickets + ')</button>' +
               '</div>' +
               '<div class="text-right">' +
                 '<div class="text-[11px] font-bold text-slate-300">' + escapeHtml(mActiveBatName) + ' Batting</div>' +
@@ -3096,14 +3535,26 @@
       st.pom = (document.getElementById("man-pom").value || "").trim();
       st.resultNote = (document.getElementById("man-result-note").value || "").trim();
 
+      var manMaxOvEl = document.getElementById("man-maxovers");
+      if (manMaxOvEl) {
+        var newMaxOv = Math.max(1, Number(manMaxOvEl.value) || 20);
+        st.innings1.maxOvers = newMaxOv;
+        st.innings2.maxOvers = newMaxOv;
+      }
+
       [1, 2].forEach(function (idx) {
-        var batSideEl = document.getElementById("man-batside-" + idx);
-        if (!batSideEl) return;
+        var rEl = document.getElementById("man-runs-" + idx);
+        if (!rEl) return;
         var inn = idx === 1 ? st.innings1 : st.innings2;
-        inn.batSide = batSideEl.value;
-        inn.bowlSide = inn.batSide === "A" ? "B" : "A";
-        inn.runs = Number(document.getElementById("man-runs-" + idx).value) || 0;
-        inn.wickets = Number(document.getElementById("man-wkts-" + idx).value) || 0;
+        if (idx === 1) {
+          var batSideEl = document.getElementById("man-batside-1");
+          if (batSideEl && batSideEl.value) {
+            inn.batSide = batSideEl.value;
+            inn.bowlSide = inn.batSide === "A" ? "B" : "A";
+          }
+        }
+        inn.runs = Number(rEl.value) || 0;
+        inn.wickets = Math.min(10, Math.max(0, Number(document.getElementById("man-wkts-" + idx).value) || 0));
         inn.overs = (document.getElementById("man-overs-" + idx).value || "0.0").trim();
         inn.legalBalls = oversStringToBalls(inn.overs);
         inn.extras = {
@@ -3113,6 +3564,10 @@
           lb: Number(document.getElementById("man-lb-" + idx).value) || 0
         };
       });
+
+      // Strictly lock Innings 2 batting team to opposite of Innings 1
+      st.innings2.batSide = st.innings1.batSide === "A" ? "B" : "A";
+      st.innings2.bowlSide = st.innings1.batSide;
 
       document.querySelectorAll(".man-bat-inp").forEach(function (el) {
         var idx = Number(el.getAttribute("data-inn"));
@@ -3136,8 +3591,14 @@
     }
 
     window.setManualInningsNum = function (num) {
-      if (activeModalMatchId && publicState.matches[activeModalMatchId]) {
-        readManualDOMIntoState(publicState.matches[activeModalMatchId]);
+      if (!activeModalMatchId || !publicState.matches[activeModalMatchId]) return;
+      var st = publicState.matches[activeModalMatchId];
+      readManualDOMIntoState(st);
+      if (num === 2 && !isFirstInningsClosed(st) && !isAdmin()) {
+        showToast("2nd Innings is restricted until 1st Innings ends (10 wickets, full overs, or click 'Close / Declare 1st Inn').", "warn");
+        activeManualInningsNum = 1;
+        renderMatchModal();
+        return;
       }
       activeManualInningsNum = num;
       renderMatchModal();
@@ -3146,14 +3607,19 @@
     window.syncManualSides = function (innIdx) {
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
-      readManualDOMIntoState(st);
-      if (innIdx === 1) {
-        st.innings2.batSide = st.innings1.batSide === "A" ? "B" : "A";
-        st.innings2.bowlSide = st.innings1.batSide;
-      } else {
-        st.innings1.batSide = st.innings2.batSide === "A" ? "B" : "A";
-        st.innings1.bowlSide = st.innings2.batSide;
+      if (innIdx === 2) {
+        showToast("2nd Innings batting team is restricted to the opposite of the 1st batting team.", "warn");
+        renderMatchModal();
+        return;
       }
+      if (hasInningsStarted(st.innings1) && !isAdmin()) {
+        showToast("Cannot change 1st batting team after 1st Innings has started. Contact Admin.", "warn");
+        renderMatchModal();
+        return;
+      }
+      readManualDOMIntoState(st);
+      st.innings2.batSide = st.innings1.batSide === "A" ? "B" : "A";
+      st.innings2.bowlSide = st.innings1.batSide;
       renderMatchModal();
     };
 
@@ -3162,6 +3628,11 @@
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
       var teams = resolveMatchTeams(activeModalMatchId);
+      if (hasInningsStarted(st.innings1) && !isAdmin()) {
+        showToast("Cannot change toss/batting order after 1st Innings has started. Contact Admin.", "warn");
+        renderMatchModal();
+        return;
+      }
       readManualDOMIntoState(st);
 
       if (st.tossWinner && teams.teamA && teams.teamB) {
@@ -3175,6 +3646,50 @@
         st.innings2.bowlSide = firstBatSide;
       }
       renderMatchModal();
+    };
+
+    window.closeFirstInningsManually = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      if (modalScoringMode === "manual") readManualDOMIntoState(st);
+      if (!hasInningsStarted(st.innings1)) {
+        showToast("Enter at least 1st Innings score/balls before closing it.", "warn");
+        return;
+      }
+      var ok = window.confirm(
+        "Close / Declare 1st Innings?\n\n" +
+        "Score: " + st.innings1.runs + "/" + st.innings1.wickets + " (" + st.innings1.overs + " Ov)\n" +
+        "Target for 2nd Innings will be " + (st.innings1.runs + 1) + " runs.\n\nClick OK to unlock 2nd Innings."
+      );
+      if (!ok) return;
+      st.innings1.declared = true;
+      st.status = st.status === "upcoming" ? "live" : st.status;
+      if (modalScoringMode === "manual") activeManualInningsNum = 2;
+      else activeLiveInningsNum = 2;
+      persistPublicState().then(function () {
+        renderAll();
+        renderMatchModal();
+        showToast("1st Innings closed! 2nd Innings is now unlocked.");
+      });
+    };
+
+    window.reopenFirstInnings = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      if (hasInningsStarted(st.innings2) && !isAdmin()) {
+        showToast("Cannot re-open 1st Innings after 2nd Innings has started.", "error");
+        return;
+      }
+      st.innings1.declared = false;
+      activeManualInningsNum = 1;
+      activeLiveInningsNum = 1;
+      persistPublicState().then(function () {
+        renderAll();
+        renderMatchModal();
+        showToast("1st Innings re-opened (2nd Innings locked again).");
+      });
     };
 
     window.addManualRow = function (innIdx, kind) {
@@ -3503,6 +4018,23 @@
       } else {
         var i1 = st.innings1, i2 = st.innings2;
         var hasScores = (i1.runs > 0 || i2.runs > 0 || i1.legalBalls > 0 || i2.legalBalls > 0);
+        var snap = computeMatchOutcomeSnapshot(def, st, teams, st.status === "completed" || st.status === "tied");
+
+        if (snap.isTied && !snap.viaSuperOver) {
+          // Scores are equal! Prompt for Super Over instead of picking Team 1 as winner
+          st.status = "tied";
+          st.winner = "";
+          st.resultNote = snap.autoNote;
+          st.lastAutoResultNote = snap.autoNote;
+          st.isFinalLocked = false;
+          delete shownResultPopups[def.id];
+          persistPublicState().then(function () {
+            renderAll();
+            openMatchTiePopup(st, def, teams, snap);
+          });
+          return;
+        }
+
         if (hasScores && i1.runs !== i2.runs) {
           var bat1Team = i1.batSide === "A" ? teams.teamA : teams.teamB;
           var bat2Team = i2.batSide === "A" ? teams.teamA : teams.teamB;
@@ -3525,8 +4057,11 @@
 
         if (st.winner && st.status === "upcoming") st.status = "completed";
 
-        var snap = computeMatchOutcomeSnapshot(def, st, teams, st.status === "completed");
         if (snap.isConcluded || st.status === "completed") {
+          if (snap.viaSuperOver && snap.decidedWinner && snap.decidedWinner.id) {
+            st.winner = String(snap.decidedWinner.id);
+            st.status = "completed";
+          }
           var userEditedNote = (st.resultNote !== oldNote && st.resultNote !== oldAutoNote && st.resultNote !== "");
           if (snap.autoNote && (!st.resultNote || st.resultNote === oldAutoNote || (scoresChanged && !userEditedNote))) {
             st.resultNote = snap.autoNote;
@@ -3682,11 +4217,20 @@
             '</div>' +
           '</div>' +
 
-          '<div class="flex flex-wrap items-center justify-between gap-2 bg-navy-900 text-white p-3.5 rounded-2xl">' +
-            '<div class="flex flex-wrap items-center gap-2">' +
-              '<button type="button" onclick="window.setLiveInningsNum(1)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeLiveInningsNum === 1 ? 'bg-saffron-500 text-white' : 'bg-white/10 text-slate-300') + '">1st Inn: ' + escapeHtml(inn1Name) + ' (' + st.innings1.runs + '/' + st.innings1.wickets + ')</button>' +
-              '<button type="button" onclick="window.setLiveInningsNum(2)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeLiveInningsNum === 2 ? 'bg-saffron-500 text-white' : 'bg-white/10 text-slate-300') + '">2nd Inn: ' + escapeHtml(inn2Name) + ' (' + st.innings2.runs + '/' + st.innings2.wickets + ')</button>' +
-            '</div>' +
+          (function () {
+            var inn2Unlocked = isFirstInningsClosed(st);
+            var closeInn1Btn = (activeLiveInningsNum === 1 && !isInningsConcluded(st.innings1))
+              ? (st.innings1.declared
+                  ? (!hasInningsStarted(st.innings2) ? '<button type="button" onclick="window.reopenFirstInnings()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer">↺ Re-open 1st Inn</button>' : '')
+                  : (hasInningsStarted(st.innings1) ? '<button type="button" onclick="window.closeFirstInningsManually()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 text-[11px] font-black cursor-pointer">🏁 Close / Declare 1st Inn</button>' : ''))
+              : '';
+            return '<div class="flex flex-wrap items-center justify-between gap-2 bg-navy-900 text-white p-3.5 rounded-2xl">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<button type="button" onclick="window.setLiveInningsNum(1)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeLiveInningsNum === 1 ? 'bg-saffron-500 text-white' : 'bg-white/10 text-slate-300') + '">1st Inn: ' + escapeHtml(inn1Name) + ' (' + st.innings1.runs + '/' + st.innings1.wickets + ')</button>' +
+                '<button type="button" onclick="window.setLiveInningsNum(2)" class="px-3 py-1.5 rounded-xl font-extrabold ' + (activeLiveInningsNum === 2 ? 'bg-saffron-500 text-white cursor-pointer' : (inn2Unlocked ? 'bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer' : 'bg-white/5 text-slate-400 border border-white/15 cursor-not-allowed')) + '">' + (inn2Unlocked ? '' : '🔒 ') + '2nd Inn: ' + escapeHtml(inn2Name) + ' (' + st.innings2.runs + '/' + st.innings2.wickets + ')</button>' +
+                closeInn1Btn +
+              '</div>';
+          })() +
             '<div class="text-right">' +
               '<div class="text-[11px] font-bold text-slate-300">' + escapeHtml(activeBatName) + ' Batting</div>' +
               '<div class="text-lg font-black text-amber-300">' + inn.runs + '/' + inn.wickets + ' <span class="text-xs text-white font-bold">(' + escapeHtml(inn.overs) + ' Ov)</span></div>' +
@@ -3750,7 +4294,7 @@
           '</div>' +
 
           (function () {
-            if (activeLiveInningsNum !== 2) return '';
+            if (activeLiveInningsNum !== 2) return '<div class="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">🔒 2nd Innings (' + escapeHtml(inn2Name) + ') is restricted while <strong>' + escapeHtml(inn1Name) + '</strong> is batting. Complete 10 wickets, finish ' + getInningsOverLimit(st.innings1) + ' overs, or click <strong>Close / Declare 1st Inn</strong>.</div>';
             var targetRuns = (Number(st.innings1.runs) || 0) + 1;
             var runsNeeded = Math.max(0, targetRuns - (Number(st.innings2.runs) || 0));
             var maxOv = Number(st.innings2.maxOvers) || Number(st.innings1.maxOvers) || 20;
@@ -3840,10 +4384,37 @@
       return (lim > 0) ? lim : 20;
     }
 
+   function getInningsMaxWickets(inn) {
+      if (inn && inn.isSuperOver) return 2;
+      var mw = Number(inn && inn.maxWickets);
+      return (mw > 0) ? mw : 10;
+    }
+
+   function hasInningsStarted(inn) {
+      if (!inn) return false;
+      return (Number(inn.runs) || 0) > 0 || (Number(inn.wickets) || 0) > 0 || (Number(inn.legalBalls) || 0) > 0 || (Array.isArray(inn.ballLog) && inn.ballLog.length > 0);
+    }
+
    function isInningsConcluded(inn) {
       if (!inn) return false;
       var maxBalls = getInningsOverLimit(inn) * 6;
-      return (Number(inn.wickets) || 0) >= 10 || (Number(inn.legalBalls) || 0) >= maxBalls;
+      return (Number(inn.wickets) || 0) >= getInningsMaxWickets(inn) || (Number(inn.legalBalls) || 0) >= maxBalls;
+    }
+
+   function isFirstInningsClosed(st) {
+      if (!st || !st.innings1) return false;
+      if (isInningsConcluded(st.innings1)) return true;
+      if (st.innings1.declared && hasInningsStarted(st.innings1)) return true;
+      if (hasInningsStarted(st.innings1) && hasInningsStarted(st.innings2)) return true;
+      return false;
+    }
+
+   function isSOFirstInningsClosed(so) {
+      if (!so || !so.innings1) return false;
+      if (isInningsConcluded(so.innings1)) return true;
+      if (so.innings1.declared && hasInningsStarted(so.innings1)) return true;
+      if (hasInningsStarted(so.innings1) && hasInningsStarted(so.innings2)) return true;
+      return false;
     }
 
    function openInningsSwitchPopup(st, reason) {
@@ -3979,6 +4550,52 @@
       return { bestName: "", formatted: "", candidates: [] };
     }
 
+   function evaluateSuperOverOutcome(so, teams) {
+      if (!so) return { status: "live", winnerTeam: null, note: "" };
+      var i1 = so.innings1, i2 = so.innings2;
+      var bat1Team = i1.batSide === "A" ? teams.teamA : teams.teamB;
+      var bat2Team = i2.batSide === "A" ? teams.teamA : teams.teamB;
+      var bat1Name = bat1Team ? bat1Team.name : (i1.batSide === "A" ? teams.shortA : teams.shortB);
+      var bat2Name = bat2Team ? bat2Team.name : (i2.batSide === "A" ? teams.shortA : teams.shortB);
+      var i1Done = isInningsConcluded(i1) || Boolean(i1.declared);
+      var i2Done = isInningsConcluded(i2) || Boolean(i2.declared);
+      var i2Started = hasInningsStarted(i2);
+      var target = (Number(i1.runs) || 0) + 1;
+
+      if (i1Done && i2Started && i2.runs >= target) {
+        var wLeft = Math.max(1, 2 - (Number(i2.wickets) || 0));
+        return {
+          status: "completed",
+          winnerTeam: bat2Team || { id: "", name: bat2Name },
+          note: bat2Name + " won Super Over" + (so.num > 1 ? " #" + so.num : "") + " by " + wLeft + (wLeft === 1 ? " wicket" : " wickets")
+        };
+      }
+      if (i1Done && i2Done) {
+        if (i2.runs > i1.runs) {
+          var wLeft2 = Math.max(1, 2 - (Number(i2.wickets) || 0));
+          return {
+            status: "completed",
+            winnerTeam: bat2Team || { id: "", name: bat2Name },
+            note: bat2Name + " won Super Over" + (so.num > 1 ? " #" + so.num : "") + " by " + wLeft2 + (wLeft2 === 1 ? " wicket" : " wickets")
+          };
+        }
+        if (i1.runs > i2.runs) {
+          var rMargin = i1.runs - i2.runs;
+          return {
+            status: "completed",
+            winnerTeam: bat1Team || { id: "", name: bat1Name },
+            note: bat1Name + " won Super Over" + (so.num > 1 ? " #" + so.num : "") + " by " + rMargin + (rMargin === 1 ? " run" : " runs")
+          };
+        }
+        return {
+          status: "tied",
+          winnerTeam: null,
+          note: "Super Over" + (so.num > 1 ? " #" + so.num : "") + " Tied (" + i1.runs + " each) — Start Super Over #" + (so.num + 1)
+        };
+      }
+      return { status: "live", winnerTeam: null, note: "" };
+    }
+
    function computeMatchOutcomeSnapshot(def, st, teams, forceCompleted) {
       var inn1 = normalizeInnings(st.innings1, "A", "B");
       var inn2 = normalizeInnings(st.innings2, "B", "A");
@@ -3990,31 +4607,60 @@
       var target = (Number(inn1.runs) || 0) + 1;
       var inn2OverLimit = getInningsOverLimit(inn2);
       var inn2BallsCap = inn2OverLimit * 6;
-      var inn2Finished = (Number(inn2.wickets) || 0) >= 10 || (Number(inn2.legalBalls) || 0) >= inn2BallsCap;
+      var inn2Finished = (Number(inn2.wickets) || 0) >= 10 || (Number(inn2.legalBalls) || 0) >= inn2BallsCap || Boolean(inn2.declared);
       var hasAnyPlay = (inn1.runs > 0 || inn1.wickets > 0 || inn1.legalBalls > 0 || inn2.runs > 0 || inn2.wickets > 0 || inn2.legalBalls > 0);
 
       var decidedWinner = null;
       var autoNote = "";
       var isConcluded = false;
+      var isTied = false;
+      var viaSuperOver = false;
+      var soTied = false;
+
+      var manualTieActive = (st.status === "tied" || (Array.isArray(st.superOvers) && st.superOvers.length > 0))
+        && hasAnyPlay && inn1.runs === inn2.runs;
 
       if (hasAnyPlay && inn1.runs > 0 && inn2.runs >= target) {
         isConcluded = true;
         decidedWinner = bat2Team || { id: "", name: bat2Name };
         var wktsLeft = Math.max(1, 10 - (Number(inn2.wickets) || 0));
         autoNote = bat2Name + " won by " + wktsLeft + (wktsLeft === 1 ? " wicket" : " wickets");
-      } else if ((inn2Finished && hasAnyPlay) || (forceCompleted && hasAnyPlay)) {
-        isConcluded = true;
+      } else if ((inn2Finished && hasAnyPlay) || (forceCompleted && hasAnyPlay) || manualTieActive) {
         if (inn2.runs > inn1.runs) {
+          isConcluded = true;
           decidedWinner = bat2Team || { id: "", name: bat2Name };
           var wktsLeft2 = Math.max(1, 10 - (Number(inn2.wickets) || 0));
           autoNote = bat2Name + " won by " + wktsLeft2 + (wktsLeft2 === 1 ? " wicket" : " wickets");
         } else if (inn1.runs > inn2.runs) {
+          isConcluded = true;
           decidedWinner = bat1Team || { id: "", name: bat1Name };
           var runMargin = inn1.runs - inn2.runs;
           autoNote = bat1Name + " won by " + runMargin + (runMargin === 1 ? " run" : " runs");
         } else {
-          decidedWinner = bat1Team || { id: "", name: bat1Name };
-          autoNote = "Match Tied (" + inn1.runs + " each) — Confirm Winner / Super Over";
+          // Regular match scores are EQUAL (TIE) — Check Super Over(s)!
+          isTied = true;
+          var soList = Array.isArray(st.superOvers) ? st.superOvers : [];
+          if (soList.length) {
+            var lastSo = soList[soList.length - 1];
+            var soEval = evaluateSuperOverOutcome(lastSo, teams);
+            lastSo.status = soEval.status;
+            lastSo.resultNote = soEval.note;
+            lastSo.winner = (soEval.winnerTeam && soEval.winnerTeam.id) ? String(soEval.winnerTeam.id) : "";
+            if (soEval.status === "completed" && soEval.winnerTeam) {
+              isTied = false;
+              isConcluded = true;
+              viaSuperOver = true;
+              decidedWinner = soEval.winnerTeam;
+              autoNote = soEval.note + " (Match Tied " + inn1.runs + "–" + inn2.runs + ")";
+            } else if (soEval.status === "tied") {
+              soTied = true;
+              autoNote = soEval.note;
+            } else {
+              autoNote = "Match Tied (" + inn1.runs + " each) • Super Over" + (lastSo.num > 1 ? " #" + lastSo.num : "") + " In Progress";
+            }
+          } else {
+            autoNote = "Match Tied (" + inn1.runs + " each) — Super Over Required";
+          }
         }
       }
 
@@ -4030,17 +4676,60 @@
         inn2BallsCap: inn2BallsCap,
         inn2Finished: inn2Finished,
         isConcluded: isConcluded,
+        isTied: isTied,
+        soTied: soTied,
+        viaSuperOver: viaSuperOver,
         decidedWinner: decidedWinner,
         autoNote: autoNote
       };
+    }
+
+   function openMatchTiePopup(st, def, teams, snap) {
+      var latestSo = getLatestSuperOver(st);
+      outcomeModalState = {
+        kind: "match_tie",
+        matchId: def.id,
+        matchNum: def.num,
+        round: def.round,
+        bat1Name: snap.bat1Name,
+        bat2Name: snap.bat2Name,
+        inn1Summary: snap.bat1Name + ": " + snap.inn1.runs + "/" + snap.inn1.wickets + " (" + snap.inn1.overs + " Ov)",
+        inn2Summary: snap.bat2Name + ": " + snap.inn2.runs + "/" + snap.inn2.wickets + " (" + snap.inn2.overs + " Ov)",
+        soTied: Boolean(snap.soTied),
+        nextSoNum: latestSo ? (latestSo.num + 1) : 1,
+        soTieNote: snap.autoNote
+      };
+      bowlerChangePromptActive = false;
+      showWicketBox = false;
+      editingBallIndex = null;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      var matchModalEl = document.getElementById("match-modal");
+      if (matchModalEl) matchModalEl.classList.add("hidden");
+      renderMatchOutcomeModal();
     }
 
    function syncLiveMatchStatusAndResult(st, def, teams, opts) {
       opts = opts || {};
       if (st.status === "walkover" || st.status === "both_absent") return false;
       var snap = computeMatchOutcomeSnapshot(def, st, teams, false);
-      var hasSecondInnActivity = (snap.inn2.runs > 0 || snap.inn2.wickets > 0 || snap.inn2.legalBalls > 0 || (snap.inn2.ballLog && snap.inn2.ballLog.length > 0));
-      var shouldCheckCompletion = hasSecondInnActivity || activeLiveInningsNum === 2 || isMatchLockedForScorer(st);
+      var hasSecondInnActivity = hasInningsStarted(snap.inn2);
+      var shouldCheckCompletion = hasSecondInnActivity || activeLiveInningsNum === 2 || modalScoringMode === "superover" || isMatchLockedForScorer(st);
+
+      if (shouldCheckCompletion && snap.isTied) {
+        st.status = "tied";
+        st.winner = "";
+        st.resultNote = snap.autoNote;
+        st.lastAutoResultNote = snap.autoNote;
+        st.isFinalLocked = false;
+        delete shownResultPopups[def.id];
+        var activeSo = getLatestSuperOver(st);
+        var inActiveSoScoring = (modalScoringMode === "superover") && activeSo && activeSo.status !== "tied";
+        if (opts.openOutcomePopupIfConcluded && !inActiveSoScoring) {
+          openMatchTiePopup(st, def, teams, snap);
+        }
+        return true;
+      }
 
       if (shouldCheckCompletion && snap.isConcluded && snap.decidedWinner) {
         if (snap.decidedWinner.id) st.winner = String(snap.decidedWinner.id);
@@ -4059,6 +4748,9 @@
         delete shownResultPopups[def.id];
 
         if (opts.openOutcomePopupIfConcluded) {
+          var soLines = (Array.isArray(st.superOvers) ? st.superOvers : []).map(function (so) {
+            return getSuperOverScoreBadgeText(so, teams);
+          });
           outcomeModalState = {
             kind: "match_end",
             matchId: def.id,
@@ -4073,6 +4765,8 @@
             winnerId: String(snap.decidedWinner.id),
             winnerName: snap.decidedWinner.name,
             resultNote: snap.autoNote,
+            viaSuperOver: snap.viaSuperOver,
+            soLines: soLines,
             inn1Summary: snap.bat1Name + ": " + snap.inn1.runs + "/" + snap.inn1.wickets + " (" + snap.inn1.overs + " Ov)",
             inn2Summary: snap.bat2Name + ": " + snap.inn2.runs + "/" + snap.inn2.wickets + " (" + snap.inn2.overs + " Ov)",
             pomValue: st.pom || "",
@@ -4081,6 +4775,8 @@
           bowlerChangePromptActive = false;
           showWicketBox = false;
           editingBallIndex = null;
+          soShowWicketBox = false;
+          soEditingBallIndex = null;
           var matchModalEl = document.getElementById("match-modal");
           if (matchModalEl) matchModalEl.classList.add("hidden");
           renderMatchOutcomeModal();
@@ -4088,15 +4784,15 @@
         return true;
       }
 
-      // If match was previously completed/won (e.g., before scorer/admin reduced runs or rewound a ball), revert cleanly to live/upcoming!
-      if (!snap.isConcluded && (st.status === "completed" || Boolean(st.winner))) {
+      // If match was previously completed/won/tied (e.g., before scorer/admin reduced runs or rewound a ball), revert cleanly to live/upcoming!
+      if (!snap.isConcluded && !snap.isTied && (st.status === "completed" || st.status === "tied" || Boolean(st.winner))) {
         st.winner = "";
         st.resultNote = "";
         st.lastAutoResultNote = "";
         st.pom = "";
         st.pomWasAuto = false;
         st.isFinalLocked = false;
-        var hasPlay = (snap.inn1.runs > 0 || snap.inn1.wickets > 0 || snap.inn1.legalBalls > 0 || hasSecondInnActivity || st.tossWinner);
+        var hasPlay = (hasInningsStarted(snap.inn1) || hasSecondInnActivity || st.tossWinner);
         st.status = hasPlay ? "live" : "upcoming";
         delete shownResultPopups[def.id];
       }
@@ -4174,6 +4870,64 @@
         return;
       }
 
+      if (om.kind === "so_innings_switch") {
+        cardEl.innerHTML =
+          '<div class="bg-gradient-to-r from-amber-600 via-orange-600 to-navy-900 text-white px-5 py-4 flex items-center justify-between">' +
+            '<div>' +
+              '<span class="text-[11px] font-black uppercase tracking-wider text-amber-100">⚡ MATCH ' + om.matchNum + ' • SUPER OVER' + (om.soNum > 1 ? ' #' + om.soNum : '') + ' BREAK</span>' +
+              '<h3 class="text-base sm:text-lg font-black mt-0.5">Switching to Super Over 2nd Innings</h3>' +
+            '</div>' +
+            '<button type="button" onclick="window.closeMatchOutcomeModal(true)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">✕</button>' +
+          '</div>' +
+          '<div class="p-5 space-y-4 text-xs">' +
+            '<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-extrabold">' + escapeHtml(om.reason) + '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200">' +
+                '<div class="text-[10px] font-black uppercase text-slate-500">Super Over 1st Inn</div>' +
+                '<div class="font-extrabold text-navy-900 mt-1">' + escapeHtml(om.firstBatName) + '</div>' +
+                '<div class="text-base font-black text-saffron-600 mt-0.5">' + om.so1Runs + '/' + om.so1Wickets + ' (' + escapeHtml(om.so1Overs) + ' / 1.0 Ov)</div>' +
+              '</div>' +
+              '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">' +
+                '<div class="text-[10px] font-black uppercase text-emerald-700">Super Over Target</div>' +
+                '<div class="font-extrabold text-emerald-950 mt-1">' + escapeHtml(om.secondBatName) + ' to Chase</div>' +
+                '<div class="text-base font-black text-emerald-700 mt-0.5">' + om.targetScore + ' Runs in 6 Balls</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex justify-end gap-2 pt-1">' +
+              '<button type="button" onclick="window.closeMatchOutcomeModal(true)" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">Start SO 2nd Innings</button>' +
+            '</div>' +
+          '</div>';
+        modalEl.classList.remove("hidden");
+        return;
+      }
+
+      if (om.kind === "match_tie") {
+        cardEl.innerHTML =
+          '<div class="bg-gradient-to-r from-amber-500 via-orange-600 to-navy-950 text-white px-5 py-4 flex items-center justify-between">' +
+            '<div>' +
+              '<span class="text-[11px] font-black uppercase tracking-wider text-amber-100">⚡ MATCH ' + om.matchNum + ' • SCORES EQUAL</span>' +
+              '<h3 class="text-base sm:text-lg font-black mt-0.5">' + (om.soTied ? ('Super Over #' + (om.nextSoNum - 1) + ' Also Tied!') : 'Match Tied — Super Over Required!') + '</h3>' +
+            '</div>' +
+            '<button type="button" onclick="window.closeMatchOutcomeModal(false)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">✕</button>' +
+          '</div>' +
+          '<div class="p-5 space-y-4 text-xs">' +
+            '<div class="p-4 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-center">' +
+              '<div class="text-sm font-black">' + escapeHtml(om.soTieNote) + '</div>' +
+              '<div class="text-[11px] font-semibold text-slate-700 mt-1.5 space-y-0.5">' +
+                '<div>• ' + escapeHtml(om.inn1Summary) + '</div>' +
+                '<div>• ' + escapeHtml(om.inn2Summary) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<p class="text-slate-600 leading-relaxed">Per ICC rules, the team that batted <strong>2nd</strong> bats <strong>first</strong> in Super Over #1 (1 Over / 6 legal balls or 2 wickets per side). Super Over stats remain separate from regular tournament leaderboards.</p>' +
+            '<div class="flex flex-wrap justify-end gap-2 pt-1">' +
+              '<button type="button" onclick="window.closeMatchOutcomeModal(false)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Keep Scoring / Edit</button>' +
+              '<button type="button" onclick="window.startSuperOverFromPopup()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black shadow-sm cursor-pointer">⚡ Start Super Over' + (om.nextSoNum > 1 ? ' #' + om.nextSoNum : '') + ' (Ball-by-Ball)</button>' +
+            '</div>' +
+          '</div>';
+        modalEl.classList.remove("hidden");
+        return;
+      }
+
       var candOptions = (om.candidates || []).map(function (c) {
         var label = c.name + " (" + c.statLine + ")";
         return '<option value="' + escapeHtml(label) + '"' + (om.pomValue === label ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
@@ -4194,6 +4948,7 @@
             '<div class="text-[11px] text-slate-700 mt-1.5 space-y-0.5">' +
               '<div>• ' + escapeHtml(om.inn1Summary) + '</div>' +
               '<div>• ' + escapeHtml(om.inn2Summary) + '</div>' +
+              (om.soLines && om.soLines.length ? om.soLines.map(function (sl) { return '<div class="font-extrabold text-amber-800">• ⚡ ' + escapeHtml(sl) + '</div>'; }).join("") : '') +
             '</div>' +
           '</div>' +
 
@@ -4235,17 +4990,18 @@
 
    window.closeMatchOutcomeModal = function (persist) {
       var shouldSave = Boolean(persist);
-      var wasMatchEnd = outcomeModalState && outcomeModalState.kind === "match_end";
+      var wasPopupClosing = outcomeModalState && (outcomeModalState.kind === "match_end" || outcomeModalState.kind === "match_tie");
+      var reopenMatchAfter = outcomeModalState && outcomeModalState.kind === "so_innings_switch";
       outcomeModalState = null;
       renderMatchOutcomeModal();
-      if (wasMatchEnd && !shouldSave && activeModalMatchId) {
+      if ((wasPopupClosing && !shouldSave && activeModalMatchId) || (reopenMatchAfter && activeModalMatchId)) {
         var matchModalEl = document.getElementById("match-modal");
         if (matchModalEl) matchModalEl.classList.remove("hidden");
       }
+      renderAll();
+      renderMatchModal();
       if (shouldSave && isScorer()) {
-        persistPublicState().then(renderMatchModal);
-      } else {
-        renderMatchModal();
+        persistPublicState();
       }
     };
 
@@ -4306,6 +5062,14 @@
     };
 
    window.setLiveInningsNum = function (num) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (num === 2 && !isFirstInningsClosed(st) && !isAdmin()) {
+        showToast("2nd Innings is restricted until 1st Innings ends (10 wickets, full overs, or click 'Close / Declare 1st Inn').", "warn");
+        activeLiveInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
       activeLiveInningsNum = num;
       bowlerChangePromptActive = false;
       showWicketBox = false;
@@ -4317,6 +5081,11 @@
       if (!activeModalMatchId) return;
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
+      if (hasInningsStarted(st.innings1) && !isAdmin()) {
+        showToast("Cannot change toss / 1st batting team after 1st Innings has started. Contact Admin.", "warn");
+        renderMatchModal();
+        return;
+      }
       var teams = resolveMatchTeams(activeModalMatchId);
       st.tossWinner = document.getElementById("live-toss-winner").value;
       st.tossDecision = document.getElementById("live-toss-dec").value;
@@ -4499,7 +5268,7 @@
       var mo = inn.manualOffset || { runs: 0, wickets: 0, legalBalls: 0, wd: 0, nb: 0, b: 0, lb: 0 };
 
       inn.runs = Math.max(0, base.runs + (Number(mo.runs) || 0));
-      inn.wickets = Math.min(10, Math.max(0, base.wickets + (Number(mo.wickets) || 0)));
+      inn.wickets = Math.min(getInningsMaxWickets(inn), Math.max(0, base.wickets + (Number(mo.wickets) || 0)));
       inn.legalBalls = Math.max(0, base.legalBalls + (Number(mo.legalBalls) || 0));
       inn.extras = {
         wd: Math.max(0, base.extras.wd + (Number(mo.wd) || 0)),
@@ -4560,6 +5329,12 @@
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
       var wasAlreadyLocked = isMatchLockedForScorer(st);
+      if (activeLiveInningsNum === 2 && !isFirstInningsClosed(st)) {
+        showToast("2nd Innings is restricted until 1st Innings ends!", "error");
+        activeLiveInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
       if (st.status === "upcoming") st.status = "live";
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
@@ -4634,6 +5409,12 @@
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
       var wasAlreadyLocked = isMatchLockedForScorer(st);
+      if (activeLiveInningsNum === 2 && !isFirstInningsClosed(st)) {
+        showToast("2nd Innings is restricted until 1st Innings ends!", "error");
+        activeLiveInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
       if (st.status === "upcoming") st.status = "live";
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
@@ -4711,6 +5492,12 @@
       var st = publicState.matches[activeModalMatchId];
       if (!requireMatchEditPermission(st)) return;
       var wasAlreadyLocked = isMatchLockedForScorer(st);
+      if (activeLiveInningsNum === 2 && !isFirstInningsClosed(st)) {
+        showToast("2nd Innings is restricted until 1st Innings ends!", "error");
+        activeLiveInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
       if (st.status === "upcoming") st.status = "live";
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
@@ -4897,6 +5684,921 @@
     };
 
     // =========================================================================
+    // 9B. SUPER OVER BALL-BY-BALL ENGINE (ICC RULES: 1 OVER OR 2 WICKETS)
+    // =========================================================================
+    window.startSuperOverFromPopup = function () {
+      if (!outcomeModalState) return;
+      var mid = outcomeModalState.matchId;
+      var st = publicState.matches[mid];
+      if (!st || !requireMatchEditPermission(st)) return;
+      outcomeModalState = null;
+      renderMatchOutcomeModal();
+      window.createNewSuperOver(mid);
+    };
+
+    window.createNewSuperOver = function (matchIdOpt) {
+      var mid = matchIdOpt || activeModalMatchId;
+      if (!mid) return;
+      var st = publicState.matches[mid];
+      if (!requireMatchEditPermission(st)) return;
+      if (!canAccessSuperOverMode(st) && !isAdmin()) {
+        showToast("Super Over can only start when match scores are equal (Tie)!", "warn");
+        return;
+      }
+      if (!Array.isArray(st.superOvers)) st.superOvers = [];
+      var lastSo = st.superOvers.length ? st.superOvers[st.superOvers.length - 1] : null;
+      if (lastSo && lastSo.status !== "tied" && !isAdmin()) {
+        activeModalMatchId = mid;
+        selectedHeroMatchId = mid;
+        modalScoringMode = "superover";
+        activeSuperOverIdx = st.superOvers.length - 1;
+        activeSuperOverInningsNum = isSOFirstInningsClosed(lastSo) ? 2 : 1;
+        var mm = document.getElementById("match-modal");
+        if (mm) mm.classList.remove("hidden");
+        renderMatchModal();
+        return;
+      }
+      // ICC rule: team that batted 2nd in previous innings bats 1st in the Super Over
+      var firstBatSide = lastSo ? lastSo.innings2.batSide : st.innings2.batSide;
+      var newSo = createEmptySuperOver(st.superOvers.length + 1, firstBatSide);
+      st.superOvers.push(newSo);
+      st.status = "tied";
+      st.winner = "";
+      st.isFinalLocked = false;
+      activeModalMatchId = mid;
+      selectedHeroMatchId = mid;
+      modalScoringMode = "superover";
+      activeSuperOverIdx = st.superOvers.length - 1;
+      activeSuperOverInningsNum = 1;
+      soAutoSwitchNoticeBanner = "";
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      delete shownResultPopups[mid];
+
+      var m = document.getElementById("match-modal");
+      if (m) m.classList.remove("hidden");
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over #" + newSo.num + " started! Max 1 Over (6 balls) or 2 Wickets per side.");
+    };
+
+    window.selectSuperOverIndex = function (idx) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!st.superOvers || !st.superOvers[idx]) return;
+      activeSuperOverIdx = idx;
+      activeSuperOverInningsNum = isSOFirstInningsClosed(st.superOvers[idx]) ? 2 : 1;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      renderMatchModal();
+    };
+
+    window.setSOInningsNum = function (num) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      if (num === 2 && !isSOFirstInningsClosed(so) && !isAdmin()) {
+        showToast("Super Over 2nd Innings is restricted until Super Over 1st Innings ends (2 wickets or 6 legal balls).", "warn");
+        activeSuperOverInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
+      activeSuperOverInningsNum = num;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      renderMatchModal();
+    };
+
+    window.swapSOBattingOrder = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      if ((hasInningsStarted(so.innings1) || hasInningsStarted(so.innings2)) && !isAdmin()) {
+        showToast("Cannot swap Super Over batting order after balls have been bowled.", "warn");
+        return;
+      }
+      var old1 = so.innings1.batSide;
+      so.innings1.batSide = old1 === "A" ? "B" : "A";
+      so.innings1.bowlSide = old1;
+      so.innings1.striker = ""; so.innings1.nonStriker = ""; so.innings1.currentBowler = "";
+      so.innings2.batSide = old1;
+      so.innings2.bowlSide = so.innings1.batSide;
+      so.innings2.striker = ""; so.innings2.nonStriker = ""; so.innings2.currentBowler = "";
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over batting order swapped!");
+    };
+
+    window.closeSOFirstInnings = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      if (!hasInningsStarted(so.innings1) && !isAdmin()) {
+        showToast("Record at least 1 ball in SO 1st Innings before closing it.", "warn");
+        return;
+      }
+      if (!window.confirm("Close Super Over 1st Innings at " + so.innings1.runs + "/" + so.innings1.wickets + " (" + so.innings1.overs + " Ov)?")) return;
+      so.innings1.declared = true;
+      activeSuperOverInningsNum = 2;
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over 1st Innings closed! SO 2nd Innings unlocked.");
+    };
+
+    window.reopenSOFirstInnings = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!isAdmin()) {
+        showToast("Only Main Admin can re-open Super Over 1st Innings.", "error");
+        return;
+      }
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      so.innings1.declared = false;
+      so.status = "tied";
+      st.status = "tied";
+      st.winner = "";
+      activeSuperOverInningsNum = 1;
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over 1st Innings re-opened.");
+    };
+
+    window.deleteCurrentSuperOver = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!isAdmin()) {
+        showToast("Only Admin can delete a Super Over.", "error");
+        return;
+      }
+      if (!st.superOvers || !st.superOvers[activeSuperOverIdx]) return;
+      var soNum = st.superOvers[activeSuperOverIdx].num;
+      if (!window.confirm("Admin: Delete Super Over #" + soNum + " and all its ball entries?")) return;
+      st.superOvers.splice(activeSuperOverIdx, 1);
+      activeSuperOverIdx = Math.max(0, st.superOvers.length - 1);
+      activeSuperOverInningsNum = 1;
+      soShowWicketBox = false;
+      soEditingBallIndex = null;
+      var def = getMatchDef(activeModalMatchId);
+      var teams = resolveMatchTeams(activeModalMatchId);
+      syncLiveMatchStatusAndResult(st, def, teams, { openOutcomePopupIfConcluded: false, wasAlreadyLocked: false });
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over #" + soNum + " deleted.");
+    };
+
+    function openSOInningsSwitchPopup(st, so, reason) {
+      if (!activeModalMatchId) return;
+      var def = getMatchDef(activeModalMatchId);
+      var teams = resolveMatchTeams(activeModalMatchId);
+      var fName = so.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+      var sName = so.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+      outcomeModalState = {
+        kind: "so_innings_switch",
+        matchId: def.id,
+        matchNum: def.num,
+        soNum: so.num,
+        reason: reason,
+        firstBatName: fName,
+        secondBatName: sName,
+        so1Runs: so.innings1.runs,
+        so1Wickets: so.innings1.wickets,
+        so1Overs: so.innings1.overs,
+        targetScore: so.innings1.runs + 1
+      };
+      var matchModalEl = document.getElementById("match-modal");
+      if (matchModalEl) matchModalEl.classList.add("hidden");
+      renderMatchOutcomeModal();
+    }
+
+    function ensureSOPlayingShape(so) {
+      if (!so.playing || typeof so.playing !== "object") so.playing = {};
+      if (!so.playing.A) so.playing.A = { batters: [], bowler: "" };
+      if (!so.playing.B) so.playing.B = { batters: [], bowler: "" };
+      if (!Array.isArray(so.playing.A.batters)) so.playing.A.batters = [];
+      if (!Array.isArray(so.playing.B.batters)) so.playing.B.batters = [];
+    }
+
+    window.saveSOPlayingXI = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      ensureSOPlayingShape(so);
+
+      function readSide(sideKey) {
+        var b0 = (document.getElementById("so-xi-" + sideKey + "-b0") || {}).value || "";
+        var b1 = (document.getElementById("so-xi-" + sideKey + "-b1") || {}).value || "";
+        var b2 = (document.getElementById("so-xi-" + sideKey + "-b2") || {}).value || "";
+        var bowl = (document.getElementById("so-xi-" + sideKey + "-bowl") || {}).value || "";
+        var picked = [b0, b1, b2].filter(Boolean);
+        var unique = [];
+        picked.forEach(function (p) { if (unique.indexOf(p) === -1) unique.push(p); });
+        return { batters: unique.slice(0, 3), bowler: bowl };
+      }
+
+      var pA = readSide("A");
+      var pB = readSide("B");
+      if (pA.batters.length !== 3 || pB.batters.length !== 3) {
+        showToast("ICC Super Over requires 3 distinct batters for each team!", "warn");
+        return;
+      }
+      if (!pA.bowler || !pB.bowler) {
+        showToast("ICC Super Over requires 1 nominated bowler for each team!", "warn");
+        return;
+      }
+      so.playing.A = pA;
+      so.playing.B = pB;
+
+      // Sync active innings crease/bowler to the nominated SO XI
+      [so.innings1, so.innings2].forEach(function (inn) {
+        var batP = so.playing[inn.batSide];
+        var bowlP = so.playing[inn.bowlSide];
+        if (batP && batP.batters.length >= 2) {
+          if (!inn.striker || batP.batters.indexOf(inn.striker) === -1) inn.striker = batP.batters[0];
+          if (!inn.nonStriker || batP.batters.indexOf(inn.nonStriker) === -1 || inn.nonStriker === inn.striker) {
+            inn.nonStriker = batP.batters[1];
+          }
+        }
+        if (bowlP && bowlP.bowler) {
+          inn.currentBowler = bowlP.bowler;
+        }
+      });
+
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+      showToast("Super Over Playing XI saved (3 batters & 1 bowler per team)!");
+    };
+
+    var soAdminUnlockAllBowlers = false;
+    window.toggleSOAdminBowlerOverride = function () {
+      soAdminUnlockAllBowlers = !soAdminUnlockAllBowlers;
+      renderMatchModal();
+    };
+
+    function buildSuperOverScorerHTML(def, st, teams) {
+      var soList = Array.isArray(st.superOvers) ? st.superOvers : [];
+      var inn1Main = normalizeInnings(st.innings1, "A", "B");
+      var inn2Main = normalizeInnings(st.innings2, "B", "A");
+      var main1Name = inn1Main.batSide === "A" ? teams.shortA : teams.shortB;
+      var main2Name = inn2Main.batSide === "A" ? teams.shortA : teams.shortB;
+
+      if (!soList.length) {
+        var isTiedNow = canAccessSuperOverMode(st);
+        return '<div class="p-6 rounded-2xl border-2 border-amber-300 bg-amber-50 text-center space-y-3 text-xs">' +
+          '<div class="text-3xl">⚡</div>' +
+          '<h4 class="text-base font-black text-navy-900">' + (isTiedNow ? ('Match Tied (' + inn1Main.runs + ' each)! Ready for Super Over') : 'Super Over Locked') + '</h4>' +
+          '<p class="text-slate-700 max-w-lg mx-auto">' +
+            (isTiedNow
+              ? ('Both teams finished on <strong>' + inn1Main.runs + ' runs</strong> (' + escapeHtml(main1Name) + ' ' + inn1Main.runs + '/' + inn1Main.wickets + ' vs ' + escapeHtml(main2Name) + ' ' + inn2Main.runs + '/' + inn2Main.wickets + '). Click below to launch Ball-by-Ball Super Over #1. Per ICC rules, <strong>' + escapeHtml(main2Name) + '</strong> bats first (1 over / 6 balls or 2 wickets).')
+              : 'Super Over scoring automatically unlocks when the main match ends with equal scores (Tie).') +
+          '</p>' +
+          (isTiedNow
+            ? '<button type="button" onclick="window.createNewSuperOver()" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-sm font-black shadow-sm cursor-pointer">⚡ Start Super Over #1 (Ball-by-Ball)</button>'
+            : '<button type="button" onclick="window.switchModalScoringMode(\'ball\')" class="px-4 py-2 rounded-xl bg-navy-900 text-white font-bold cursor-pointer">Return to Live Scorer</button>') +
+        '</div>';
+      }
+
+      if (activeSuperOverIdx >= soList.length) activeSuperOverIdx = soList.length - 1;
+      var so = soList[activeSuperOverIdx];
+      ensureSOPlayingShape(so);
+      var soInn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      var soBatTeam = soInn.batSide === "A" ? teams.teamA : teams.teamB;
+      var soBowlTeam = soInn.bowlSide === "A" ? teams.teamA : teams.teamB;
+      var fullBatSquad = soBatTeam ? (publicState.squads[soBatTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
+      var fullBowlSquad = soBowlTeam ? (publicState.squads[soBowlTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
+
+      var nominatedBat = (so.playing[soInn.batSide] && so.playing[soInn.batSide].batters.length) ? so.playing[soInn.batSide].batters.slice(0, 3) : [];
+      var nominatedBowl = (so.playing[soInn.bowlSide] && so.playing[soInn.bowlSide].bowler) ? [so.playing[soInn.bowlSide].bowler] : [];
+
+      var soBatSquad = nominatedBat.length ? nominatedBat : fullBatSquad;
+      var soBowlSquad = (nominatedBowl.length && !(isAdmin() && soAdminUnlockAllBowlers)) ? nominatedBowl : fullBowlSquad;
+
+      if (!soInn.striker || soBatSquad.indexOf(soInn.striker) === -1) soInn.striker = soBatSquad[0] || "Batter 1";
+      if (!soInn.nonStriker || soBatSquad.indexOf(soInn.nonStriker) === -1 || soInn.nonStriker === soInn.striker) {
+        soInn.nonStriker = soBatSquad[1] || soBatSquad[0] || "Batter 2";
+      }
+      if (!soInn.currentBowler || soBowlSquad.indexOf(soInn.currentBowler) === -1) soInn.currentBowler = soBowlSquad[0] || "Bowler 1";
+
+      var so1Name = so.innings1.batSide === "A" ? teams.shortA : teams.shortB;
+      var so2Name = so.innings2.batSide === "A" ? teams.shortA : teams.shortB;
+      var soActiveBatName = soInn.batSide === "A" ? teams.shortA : teams.shortB;
+      var so2Unlocked = isSOFirstInningsClosed(so) || isAdmin();
+      var canSwapOrder = isAdmin() || (!hasInningsStarted(so.innings1) && !hasInningsStarted(so.innings2));
+      var latestSo = soList[soList.length - 1];
+
+      var soSelectorBar = (soList.length > 1 || latestSo.status === "tied" || isAdmin()) ? (
+        '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-2.5 rounded-xl border border-slate-200">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+            soList.map(function (item, idx) {
+              return '<button type="button" onclick="window.selectSuperOverIndex(' + idx + ')" class="px-3 py-1 rounded-lg font-extrabold text-[11px] cursor-pointer ' +
+                (idx === activeSuperOverIdx ? 'bg-navy-900 text-white' : 'bg-white text-slate-700 border border-slate-300') + '">SO #' + item.num + (item.status === "tied" ? ' (Tied)' : item.status === "completed" ? ' ✓' : '') + '</button>';
+            }).join("") +
+            ((latestSo.status === "tied" || isAdmin()) ? '<button type="button" onclick="window.createNewSuperOver()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 font-black text-[11px] cursor-pointer">+ Start Super Over #' + (latestSo.num + 1) + '</button>' : '') +
+          '</div>' +
+          (isAdmin() ? '<button type="button" onclick="window.deleteCurrentSuperOver()" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-[11px] cursor-pointer">🗑️ Delete SO #' + so.num + '</button>' : '') +
+        '</div>'
+      ) : '';
+
+      var soWicketHtml = soShowWicketBox ? (
+        '<div class="p-4 rounded-2xl border-2 border-rose-300 bg-rose-50 space-y-3">' +
+          '<div class="flex items-center justify-between"><span class="font-black text-rose-900">☝️ Record Super Over Wicket (' + (soInn.wickets + 1) + ' / 2)</span><button type="button" onclick="window.toggleSOWicketBox(false)" class="text-xs font-bold text-rose-700 cursor-pointer">Cancel</button></div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
+            '<div><label class="block font-bold text-rose-900 mb-1">Dismissal Type</label>' +
+              '<select id="so-wkt-kind" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
+                '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option>' +
+              '</select>' +
+            '</div>' +
+            '<div><label class="block font-bold text-rose-900 mb-1">Fielder (Optional)</label>' +
+              '<select id="so-wkt-fielder" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white">' +
+                '<option value="">— None —</option>' +
+                soBowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>'; }).join("") +
+              '</select>' +
+            '</div>' +
+            '<div><label class="block font-bold text-rose-900 mb-1">Next Batter (if 1st Wkt)</label>' +
+              '<select id="so-wkt-next-bat" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
+                (function () {
+                  var dismissed = {};
+                  (soInn.ballLog || []).forEach(function (ev) { if (ev && ev.isWicket && ev.striker) dismissed[ev.striker] = true; });
+                  var avail = soBatSquad.filter(function (p) { return !dismissed[p] && p !== soInn.striker && p !== soInn.nonStriker; });
+                  if (!avail.length) avail = soBatSquad;
+                  return avail.map(function (p) { return '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>'; }).join("");
+                })() +
+              '</select>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" onclick="window.confirmSOWicketEvent()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer">Confirm SO Wicket</button>' +
+        '</div>'
+      ) : "";
+
+      var soEditHtml = "";
+      if (soEditingBallIndex !== null && soInn.ballLog[soEditingBallIndex]) {
+        var seb = soInn.ballLog[soEditingBallIndex];
+        soEditHtml =
+          '<div class="p-4 rounded-2xl border-2 border-amber-400 bg-amber-50 space-y-3">' +
+            '<div class="flex justify-between items-center"><span class="font-black text-amber-950">✏️ Correct SO Delivery #' + (soEditingBallIndex + 1) + ' (' + escapeHtml(seb.overLabel) + ')</span><button type="button" onclick="window.cancelEditSOBall()" class="text-xs font-bold text-amber-800 cursor-pointer">Close</button></div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">' +
+              '<div><label class="block font-bold text-amber-900 mb-1">Type</label>' +
+                '<select id="so-edit-type" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white font-bold">' +
+                  '<option value="run"' + (!seb.extraType && !seb.isWicket ? ' selected' : '') + '>Normal Run</option>' +
+                  '<option value="wd"' + (seb.extraType === "wd" ? ' selected' : '') + '>Wide (WD)</option>' +
+                  '<option value="nb"' + (seb.extraType === "nb" ? ' selected' : '') + '>No Ball (NB)</option>' +
+                  '<option value="b"' + (seb.extraType === "b" ? ' selected' : '') + '>Bye (B)</option>' +
+                  '<option value="lb"' + (seb.extraType === "lb" ? ' selected' : '') + '>Leg Bye (LB)</option>' +
+                  '<option value="bonus"' + (seb.extraType === "bonus" ? ' selected' : '') + '>Bonus / Penalty</option>' +
+                  '<option value="wicket"' + (seb.isWicket ? ' selected' : '') + '>Wicket (OUT)</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block font-bold text-amber-900 mb-1">Total Runs</label>' +
+                '<input id="so-edit-runs" type="number" min="0" max="50" value="' + (seb.totalRuns || 0) + '" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white font-black" />' +
+              '</div>' +
+              '<div><label class="block font-bold text-amber-900 mb-1">Wicket Kind</label>' +
+                '<select id="so-edit-wktkind" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white">' +
+                  ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket"].map(function (wk) {
+                    return '<option value="' + wk + '"' + ((seb.wicketKind || "Bowled") === wk ? ' selected' : '') + '>' + wk + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block font-bold text-amber-900 mb-1">Striker</label>' +
+                '<select id="so-edit-striker" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white">' +
+                  soBatSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === seb.striker ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block font-bold text-amber-900 mb-1">Bowler</label>' +
+                '<select id="so-edit-bowler" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white">' +
+                  soBowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === seb.bowler ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex gap-2">' +
+              '<button type="button" onclick="window.applySOBallCorrection()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold cursor-pointer">Save SO Ball Correction</button>' +
+              '<button type="button" onclick="window.deleteSOBallAtIndex(' + soEditingBallIndex + ')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer">Delete Ball</button>' +
+            '</div>' +
+          '</div>';
+      }
+
+      var soRecent = (soInn.ballLog || []).slice().reverse();
+      var soOtherInn = activeSuperOverInningsNum === 1 ? so.innings2 : so.innings1;
+      var soOtherCount = (soOtherInn && Array.isArray(soOtherInn.ballLog)) ? soOtherInn.ballLog.length : 0;
+
+      return '<div class="space-y-4 text-xs">' +
+        '<div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold flex flex-wrap items-center justify-between gap-2">' +
+          '<span>⚡ <strong>Main Match Tied:</strong> ' + escapeHtml(main1Name) + ' ' + inn1Main.runs + '/' + inn1Main.wickets + ' vs ' + escapeHtml(main2Name) + ' ' + inn2Main.runs + '/' + inn2Main.wickets + '</span>' +
+          '<span class="text-[11px] font-semibold text-amber-900">1 Over (6 balls) or 2 Wickets per side • Separate from Orange/Purple Cap</span>' +
+        '</div>' +
+        soSelectorBar +
+        '<div class="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-amber-600 via-orange-600 to-navy-900 text-white p-3.5 rounded-2xl">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<button type="button" onclick="window.setSOInningsNum(1)" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ' + (activeSuperOverInningsNum === 1 ? 'bg-white text-navy-900' : 'bg-white/15 text-white') + '">SO 1st: ' + escapeHtml(so1Name) + ' (' + so.innings1.runs + '/' + so.innings1.wickets + ')</button>' +
+            '<button type="button" onclick="window.setSOInningsNum(2)" class="px-3 py-1.5 rounded-xl font-extrabold ' + (activeSuperOverInningsNum === 2 ? 'bg-white text-navy-900 cursor-pointer' : (so2Unlocked ? 'bg-white/15 text-white cursor-pointer' : 'bg-black/25 text-amber-100/70 border border-white/20 cursor-not-allowed')) + '">' + (so2Unlocked ? '' : '🔒 ') + 'SO 2nd: ' + escapeHtml(so2Name) + ' (' + so.innings2.runs + '/' + so.innings2.wickets + ')</button>' +
+            (canSwapOrder ? '<button type="button" onclick="window.swapSOBattingOrder()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold cursor-pointer">⇄ Swap SO Order</button>' : '') +
+            (activeSuperOverInningsNum === 1 && (hasInningsStarted(so.innings1) || isAdmin()) && !isInningsConcluded(so.innings1) && !so.innings1.declared ? '<button type="button" onclick="window.closeSOFirstInnings()" class="px-2.5 py-1 rounded-lg bg-white text-navy-900 text-[11px] font-black cursor-pointer">🏁 Close SO 1st Inn</button>' : '') +
+            (so.innings1.declared && isAdmin() ? '<button type="button" onclick="window.reopenSOFirstInnings()" class="px-2.5 py-1 rounded-lg bg-amber-200 text-navy-950 text-[11px] font-black cursor-pointer">↺ Re-open SO 1st Inn</button>' : '') +
+          '</div>' +
+          '<div class="text-right">' +
+            '<div class="text-[11px] font-bold text-amber-100">' + escapeHtml(soActiveBatName) + ' Batting</div>' +
+            '<div class="text-lg font-black text-white">' + soInn.runs + '/' + soInn.wickets + ' <span class="text-xs font-bold text-amber-100">(' + escapeHtml(soInn.overs) + ' / 1.0 Ov)</span></div>' +
+            (soInn.freeHit ? '<span class="px-2 py-0.5 rounded bg-rose-600 text-white font-black text-[10px]">🔥 FREE HIT</span>' : '') +
+          '</div>' +
+        '</div>' +
+
+        (so.status === "tied" ? '<div class="p-3.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold flex flex-wrap items-center justify-between gap-2"><span>⚡ Super Over #' + so.num + ' Tied (' + so.innings1.runs + ' each)! Start next tie-breaker when ready.</span><button type="button" onclick="window.createNewSuperOver()" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">⚡ Start Super Over #' + (so.num + 1) + '</button></div>' : '') +
+        (soAutoSwitchNoticeBanner ? '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 font-extrabold flex justify-between items-center gap-2"><span>🔄 ' + escapeHtml(soAutoSwitchNoticeBanner) + '</span><button type="button" onclick="window.dismissSOAutoSwitchNotice()" class="text-[11px] underline font-bold cursor-pointer">Dismiss</button></div>' : '') +
+
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">' +
+          '<div><label class="block font-bold text-slate-700 mb-1">SO Striker (*)</label>' +
+            '<select id="so-striker" onchange="window.updateSOCrease()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold">' +
+              soBatSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === soInn.striker ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
+            '</select>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1 flex justify-between"><span>SO Non-Striker</span><button type="button" onclick="window.swapSOStrike()" class="text-saffron-600 font-black cursor-pointer">⇄ Swap</button></label>' +
+            '<select id="so-nonstriker" onchange="window.updateSOCrease()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
+              soBatSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === soInn.nonStriker ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
+            '</select>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">SO Bowler</label>' +
+            '<select id="so-bowler" onchange="window.updateSOCrease()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-extrabold">' +
+              soBowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === soInn.currentBowler ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+
+        (activeSuperOverInningsNum === 2
+          ? (function () {
+              var tgt = so.innings1.runs + 1;
+              var need = Math.max(0, tgt - so.innings2.runs);
+              var rem = Math.max(0, 6 - so.innings2.legalBalls);
+              return '<div class="p-3 rounded-2xl bg-navy-900 text-white border border-amber-400/50 flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-3">' +
+                  '<span class="px-2.5 py-1 rounded-lg bg-amber-500 text-navy-950 font-black text-[11px] uppercase">⚡ SO Target: ' + tgt + '</span>' +
+                  '<span class="font-extrabold text-sm text-amber-300">Need ' + need + ' run' + (need === 1 ? '' : 's') + '</span>' +
+                  '<span class="font-bold text-slate-200">in ' + rem + ' ball' + (rem === 1 ? '' : 's') + ' (' + Math.max(0, 2 - so.innings2.wickets) + ' wkt left)</span>' +
+                '</div>' +
+              '</div>';
+            })()
+          : '<div class="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[11px]">🔒 SO 2nd Innings (' + escapeHtml(so2Name) + ') is restricted until SO 1st Innings completes (2 wickets or 6 legal balls).</div>') +
+
+        '<div class="p-4 rounded-2xl border-2 border-amber-300 bg-white space-y-3">' +
+          '<div class="font-black uppercase tracking-wider text-navy-900">⚡ Super Over 1-Tap Ball Keypad</div>' +
+          '<div class="grid grid-cols-3 sm:grid-cols-6 gap-2">' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 0)" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-sm cursor-pointer">0 (Dot)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 1)" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-sm cursor-pointer">1 Run</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 2)" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-sm cursor-pointer">2 Runs</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 3)" class="py-3 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-sm cursor-pointer">3 Runs</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 4)" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer">4 (Four)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'run\', 6)" class="py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm cursor-pointer">6 (Six)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD (+1)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 5)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD + 4</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB (+1)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye (+1)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB (+1)</button>' +
+            '<button type="button" onclick="window.toggleSOWicketBox(true)" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">☝️ WICKET</button>' +
+          '</div>' +
+          '<div class="pt-3 border-t border-slate-200">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2">✏️ Manual Custom SO Ball / Extra / Bonus</div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">' +
+              '<div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Type</label>' +
+                '<select id="so-man-type" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">' +
+                  '<option value="run">Normal Run</option><option value="wd">Wide (WD)</option><option value="nb">No Ball (NB)</option><option value="b">Bye (B)</option><option value="lb">Leg Bye (LB)</option><option value="bonus">Bonus / Penalty</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Total Runs</label>' +
+                '<input id="so-man-runs" type="number" min="0" max="50" value="5" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-black" />' +
+              '</div>' +
+              '<div class="col-span-2 sm:col-span-3"><label class="block text-[10px] font-bold text-slate-500 mb-0.5">Note (Optional)</label>' +
+                '<input id="so-man-note" type="text" placeholder="e.g. NB+4, overthrow 5..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />' +
+              '</div>' +
+              '<div><button type="button" onclick="window.addSOManualBallEntry()" class="w-full py-1.5 px-3 rounded-lg bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">+ Add SO Ball</button></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+
+        (function () {
+          var squadA = teams.teamA ? (publicState.squads[teams.teamA.id] || createDefaultSquad()).slice(0, 15) : createDefaultSquad().slice(0, 15);
+          var squadB = teams.teamB ? (publicState.squads[teams.teamB.id] || createDefaultSquad()).slice(0, 15) : createDefaultSquad().slice(0, 15);
+          function renderSidePicker(sideKey, label, squad, playObj) {
+            var bArr = playObj.batters || [];
+            var opts = function (selVal) {
+              return '<option value="">— Select —</option>' + squad.map(function (p) {
+                return '<option value="' + escapeHtml(p) + '"' + (p === selVal ? ' selected' : '') + '>' + escapeHtml(p) + '</option>';
+              }).join("");
+            };
+            return '<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">' +
+              '<div class="font-black text-navy-900">' + escapeHtml(label) + ' (3 Batters + 1 Bowler)</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                '<div><label class="block text-[10px] font-bold text-slate-500">Batter 1</label><select id="so-xi-' + sideKey + '-b0" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">' + opts(bArr[0] || "") + '</select></div>' +
+                '<div><label class="block text-[10px] font-bold text-slate-500">Batter 2</label><select id="so-xi-' + sideKey + '-b1" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">' + opts(bArr[1] || "") + '</select></div>' +
+                '<div><label class="block text-[10px] font-bold text-slate-500">Batter 3</label><select id="so-xi-' + sideKey + '-b2" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">' + opts(bArr[2] || "") + '</select></div>' +
+                '<div><label class="block text-[10px] font-bold text-slate-500">Nominated Bowler (1)</label><select id="so-xi-' + sideKey + '-bowl" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-amber-50/50 font-extrabold">' + opts(playObj.bowler || "") + '</select></div>' +
+              '</div>' +
+            '</div>';
+          }
+          var hasNominated = so.playing.A.batters.length === 3 && so.playing.B.batters.length === 3 && so.playing.A.bowler && so.playing.B.bowler;
+          return '<details ' + (hasNominated ? '' : 'open') + ' class="rounded-2xl border border-amber-300 bg-white overflow-hidden">' +
+            '<summary class="px-4 py-2.5 bg-amber-50 cursor-pointer font-black text-amber-950 flex items-center justify-between">' +
+              '<span>🏏 Super Over Playing Entry (ICC Rules: 3 Batters &amp; 1 Bowler per Team)</span>' +
+              '<span class="text-[10px] px-2 py-0.5 rounded-full ' + (hasNominated ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-950') + '">' + (hasNominated ? '✓ Nominated' : 'Pending Nomination') + '</span>' +
+            '</summary>' +
+            '<div class="p-3.5 space-y-3">' +
+              '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+                renderSidePicker("A", teams.shortA, squadA, so.playing.A) +
+                renderSidePicker("B", teams.shortB, squadB, so.playing.B) +
+              '</div>' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                (isAdmin() ? '<button type="button" onclick="window.toggleSOAdminBowlerOverride()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold text-[11px] cursor-pointer">' + (soAdminUnlockAllBowlers ? '🔒 Lock to Nominated Bowler' : '👑 Admin: Allow Any Squad Bowler') + '</button>' : '<span></span>') +
+                '<button type="button" onclick="window.saveSOPlayingXI()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">💾 Save Super Over Playing XI</button>' +
+              '</div>' +
+            '</div>' +
+          '</details>';
+        })() +
+
+        soWicketHtml +
+        soEditHtml +
+
+        '<div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">' +
+          '<div class="bg-navy-900 text-white px-3.5 py-2 font-black flex flex-wrap justify-between items-center gap-2">' +
+            '<span>💬 Super Over Live Commentary — ' + escapeHtml(soActiveBatName) + ' (Inn ' + activeSuperOverInningsNum + ')</span>' +
+            '<div class="flex items-center gap-2 text-[11px]">' +
+              '<span class="text-amber-300">' + (soInn.ballLog.length ? (soInn.runs + '/' + soInn.wickets + ' in ' + soInn.overs + ' Ov') : 'Awaiting 1st ball') + '</span>' +
+              '<button type="button" onclick="window.closeMatchModal(); window.setHeroSubTab(\'live\'); window.switchTab(\'live\');" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white font-bold cursor-pointer">View in Dashboard</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="divide-y divide-slate-100 max-h-48 overflow-y-auto">' +
+            (soRecent.length ? soRecent.map(function (b) {
+              var bdgCls = b.isWicket ? "bg-rose-600 text-white" : (b.runsOffBat === 6 ? "bg-purple-600 text-white" : (b.runsOffBat === 4 ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-800"));
+              return '<div class="px-3.5 py-2 flex items-start gap-2.5">' +
+                '<span class="px-2 py-0.5 rounded bg-navy-900 text-white font-black shrink-0">' + escapeHtml(b.overLabel || "0.0") + '</span>' +
+                '<span class="px-2 py-0.5 rounded font-extrabold shrink-0 ' + bdgCls + '">' + escapeHtml(b.badge) + '</span>' +
+                '<span class="text-slate-700 leading-snug">' + escapeHtml(b.commentary) + '</span>' +
+              '</div>';
+            }).join("") : '<div class="p-3 text-center text-slate-400 italic">Ball-by-ball commentary appears here immediately as deliveries are recorded.' + (soOtherCount ? (' (Other SO innings logged: ' + soOtherCount + ')') : '') + '</div>') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">' +
+          '<div class="bg-amber-50 px-3.5 py-2 font-black text-amber-950 flex justify-between items-center">' +
+            '<span>⚡ Super Over #' + so.num + ' Ball-by-Ball Log</span>' +
+            '<span>Logged: ' + soInn.ballLog.length + '</span>' +
+          '</div>' +
+          '<div class="divide-y divide-slate-100 max-h-56 overflow-y-auto">' +
+            (soRecent.length ? soRecent.map(function (b, revIdx) {
+              var realIdx = soInn.ballLog.length - 1 - revIdx;
+              return '<div class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="px-2 py-0.5 rounded bg-amber-600 text-white font-black">' + escapeHtml(b.overLabel) + '</span>' +
+                  '<span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold">' + escapeHtml(b.badge) + '</span>' +
+                  '<span class="text-slate-700">' + escapeHtml(b.commentary) + '</span>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<button type="button" onclick="window.startEditSOBall(' + realIdx + ')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-extrabold cursor-pointer">✏️ Edit</button>' +
+                  '<button type="button" onclick="window.deleteSOBallAtIndex(' + realIdx + ')" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 text-[11px] font-extrabold cursor-pointer">Delete</button>' +
+                '</div>' +
+              '</div>';
+            }).join("") : '<div class="p-4 text-center text-slate-400 italic">Tap any outcome button above to start Super Over ball-by-ball scoring.</div>') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    window.dismissSOAutoSwitchNotice = function () {
+      soAutoSwitchNoticeBanner = "";
+      renderMatchModal();
+    };
+
+    window.toggleSOWicketBox = function (flag) {
+      soShowWicketBox = flag;
+      renderMatchModal();
+    };
+
+    window.updateSOCrease = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      inn.striker = document.getElementById("so-striker").value;
+      inn.nonStriker = document.getElementById("so-nonstriker").value;
+      inn.currentBowler = document.getElementById("so-bowler").value;
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+    };
+
+    window.swapSOStrike = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      var tmp = inn.striker;
+      inn.striker = inn.nonStriker;
+      inn.nonStriker = tmp;
+      renderAll();
+      renderMatchModal();
+      persistPublicState();
+    };
+
+    function finalizeSOBallStep(st, so, inn, wasAlreadyLocked, allowPopups) {
+      var def = getMatchDef(activeModalMatchId);
+      var teams = resolveMatchTeams(activeModalMatchId);
+      if (activeSuperOverInningsNum === 1 && isInningsConcluded(so.innings1) && !wasAlreadyLocked && allowPopups) {
+        var r = (Number(so.innings1.wickets) || 0) >= 2
+          ? "Super Over 1st Innings All Out (2 Wickets) — Switching to Super Over 2nd Innings!"
+          : "Super Over 1st Innings Completed (6 Legal Balls) — Switching to Super Over 2nd Innings!";
+        activeSuperOverInningsNum = 2;
+        soAutoSwitchNoticeBanner = r;
+        showToast(r);
+        renderAll();
+        openSOInningsSwitchPopup(st, so, r);
+        persistPublicState();
+        return true;
+      }
+
+      var resultTriggered = syncLiveMatchStatusAndResult(st, def, teams, {
+        openOutcomePopupIfConcluded: Boolean(allowPopups && !wasAlreadyLocked && activeSuperOverInningsNum === 2),
+        wasAlreadyLocked: wasAlreadyLocked
+      });
+      renderAll();
+      if (!outcomeModalState && activeModalMatchId) {
+        renderMatchModal();
+      }
+      persistPublicState();
+      return resultTriggered;
+    }
+
+    window.recordSOBallEvent = function (type, val) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      if (!Array.isArray(st.superOvers) || !st.superOvers.length) {
+        if (!canAccessSuperOverMode(st) && !isAdmin()) return;
+        st.superOvers = [createEmptySuperOver(1, st.innings2.batSide)];
+        activeSuperOverIdx = 0;
+      }
+      var so = st.superOvers[activeSuperOverIdx] || st.superOvers[st.superOvers.length - 1];
+      if (!so) return;
+      if (activeSuperOverInningsNum === 2 && !isSOFirstInningsClosed(so) && !isAdmin() && !(so.innings1 && (Number(so.innings1.runs) || 0) > 0)) {
+        showToast("Super Over 2nd Innings is restricted until SO 1st Innings completes!", "error");
+        activeSuperOverInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+
+      var striker = (document.getElementById("so-striker") || {}).value || inn.striker || "Batter 1";
+      var nonStriker = (document.getElementById("so-nonstriker") || {}).value || inn.nonStriker || "Batter 2";
+      var bowler = (document.getElementById("so-bowler") || {}).value || inn.currentBowler || "Bowler 1";
+      inn.striker = striker; inn.nonStriker = nonStriker; inn.currentBowler = bowler;
+
+      var isLegal = (type !== "wd" && type !== "nb");
+      var runsOffBat = (type === "run") ? val : 0;
+      var totalRuns = val;
+      var extraType = (type === "wd" || type === "nb" || type === "b" || type === "lb") ? type : "";
+      var badge = extraType ? (extraType.toUpperCase() + (totalRuns > 1 ? "+" + (totalRuns - 1) : "")) : String(runsOffBat);
+      var comm = "[SO #" + so.num + "] " + bowler + " to " + striker + ", " + (extraType ? (extraType.toUpperCase() + " (" + totalRuns + " run" + (totalRuns > 1 ? "s" : "") + ")") : (runsOffBat === 4 ? "FOUR! Boundary in the Super Over!" : runsOffBat === 6 ? "SIX! Huge hit in the Super Over!" : runsOffBat + " run" + (runsOffBat === 1 ? "" : "s")));
+
+      inn.ballLog.push({
+        striker: striker,
+        nonStriker: nonStriker,
+        bowler: bowler,
+        isLegal: isLegal,
+        isWicket: false,
+        runsOffBat: runsOffBat,
+        totalRuns: totalRuns,
+        extraType: extraType,
+        badge: badge,
+        commentary: comm
+      });
+
+      inn.freeHit = (type === "nb");
+      recomputeInningsFromBallLog(inn);
+      if (totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+        var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
+      }
+      var completedSOOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
+      if (completedSOOver) {
+        var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
+      }
+      var finishedSO = finalizeSOBallStep(st, so, inn, wasAlreadyLocked, true);
+      if (completedSOOver && !finishedSO && !wasAlreadyLocked) {
+        showToast("End of Super Over " + so.num + " innings (" + (inn.legalBalls / 6) + " Ov) — strike rotated.");
+      } else if (!finishedSO) {
+        showToast("SO #" + so.num + " ball logged (" + badge + ") — " + inn.runs + "/" + inn.wickets);
+      }
+    };
+
+    window.addSOManualBallEntry = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      if (activeSuperOverInningsNum === 2 && !isSOFirstInningsClosed(so) && !isAdmin()) {
+        showToast("Super Over 2nd Innings is restricted until SO 1st Innings completes!", "error");
+        activeSuperOverInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+
+      var type = (document.getElementById("so-man-type") || {}).value || "run";
+      var runs = Math.max(0, Number((document.getElementById("so-man-runs") || {}).value) || 0);
+      var note = ((document.getElementById("so-man-note") || {}).value || "").trim();
+      var striker = (document.getElementById("so-striker") || {}).value || inn.striker || "Batter 1";
+      var nonStriker = (document.getElementById("so-nonstriker") || {}).value || inn.nonStriker || "Batter 2";
+      var bowler = (document.getElementById("so-bowler") || {}).value || inn.currentBowler || "Bowler 1";
+      inn.striker = striker; inn.nonStriker = nonStriker; inn.currentBowler = bowler;
+
+      var isLegal = (type !== "wd" && type !== "nb" && type !== "bonus");
+      var extraType = (type === "wd" || type === "nb" || type === "b" || type === "lb" || type === "bonus") ? type : "";
+      var totalRuns = (type === "wd" || type === "nb") ? Math.max(1, runs) : runs;
+      var runsOffBat = (type === "run") ? totalRuns : 0;
+      var badge = type === "bonus" ? ("+" + totalRuns) : extraType ? (extraType.toUpperCase() + (totalRuns > 1 ? "+" + (totalRuns - 1) : "")) : String(runsOffBat);
+      var comm = type === "bonus"
+        ? ("[SO #" + so.num + "] Manual adjustment: +" + totalRuns + " run" + (totalRuns === 1 ? "" : "s") + (note ? " (" + note + ")" : ""))
+        : ("[SO #" + so.num + "] " + bowler + " to " + striker + ", " + badge + " (" + totalRuns + " run" + (totalRuns === 1 ? "" : "s") + ")" + (note ? " — " + note : "") + " [Manual]");
+
+      inn.ballLog.push({
+        striker: striker,
+        nonStriker: nonStriker,
+        bowler: bowler,
+        isLegal: isLegal,
+        isWicket: false,
+        runsOffBat: runsOffBat,
+        totalRuns: totalRuns,
+        extraType: extraType,
+        badge: badge,
+        commentary: comm
+      });
+      inn.freeHit = (type === "nb");
+      recomputeInningsFromBallLog(inn);
+      if (type !== "bonus" && totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+        var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
+      }
+      if (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
+        var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
+      }
+      finalizeSOBallStep(st, so, inn, wasAlreadyLocked, true);
+      showToast("SO manual entry logged (" + badge + ")!");
+    };
+
+    window.confirmSOWicketEvent = function () {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      if (activeSuperOverInningsNum === 2 && !isSOFirstInningsClosed(so) && !isAdmin()) {
+        showToast("Super Over 2nd Innings is restricted until SO 1st Innings completes!", "error");
+        activeSuperOverInningsNum = 1;
+        renderMatchModal();
+        return;
+      }
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+
+      var striker = (document.getElementById("so-striker") || {}).value || inn.striker;
+      var nonStriker = (document.getElementById("so-nonstriker") || {}).value || inn.nonStriker;
+      var bowler = (document.getElementById("so-bowler") || {}).value || inn.currentBowler;
+      var kind = document.getElementById("so-wkt-kind").value;
+      var fielder = document.getElementById("so-wkt-fielder").value;
+      var nextBat = document.getElementById("so-wkt-next-bat").value;
+
+      var disText = kind === "Caught" && fielder ? ("c " + fielder + " b " + bowler)
+        : kind === "Stumped" && fielder ? ("st " + fielder + " b " + bowler)
+        : kind === "Run Out" ? ("run out" + (fielder ? " (" + fielder + ")" : ""))
+        : kind === "LBW" ? ("lbw b " + bowler)
+        : ("b " + bowler);
+
+      inn.ballLog.push({
+        striker: striker,
+        nonStriker: nonStriker,
+        bowler: bowler,
+        isLegal: true,
+        isWicket: true,
+        wicketKind: kind,
+        dismissalText: disText,
+        runsOffBat: 0,
+        totalRuns: 0,
+        extraType: "",
+        badge: "W",
+        commentary: "[SO #" + so.num + "] " + bowler + " to " + striker + ", OUT! (" + disText + ")"
+      });
+      inn.freeHit = false;
+      recomputeInningsFromBallLog(inn);
+      if (nextBat && inn.wickets < 2) inn.striker = nextBat;
+      soShowWicketBox = false;
+      finalizeSOBallStep(st, so, inn, wasAlreadyLocked, true);
+    };
+
+    window.rewindSOBalls = function (count) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      if (!inn.ballLog.length) return;
+      var n = Math.min(count, inn.ballLog.length);
+      var removed = inn.ballLog.splice(inn.ballLog.length - n, n);
+      if (removed && removed.length && removed[0]) {
+        if (removed[0].striker) inn.striker = removed[0].striker;
+        if (removed[0].nonStriker) inn.nonStriker = removed[0].nonStriker;
+        if (removed[0].bowler) inn.currentBowler = removed[0].bowler;
+      }
+      inn.freeHit = false;
+      inn.declared = false;
+      recomputeInningsFromBallLog(inn);
+      soEditingBallIndex = null;
+      finalizeSOBallStep(st, so, inn, wasAlreadyLocked, false);
+      showToast("Rewound last " + n + " Super Over ball(s)");
+    };
+
+    window.startEditSOBall = function (idx) {
+      if (!activeModalMatchId) return;
+      if (!requireMatchEditPermission(publicState.matches[activeModalMatchId])) return;
+      soEditingBallIndex = idx;
+      renderMatchModal();
+    };
+    window.cancelEditSOBall = function () {
+      soEditingBallIndex = null;
+      renderMatchModal();
+    };
+
+    window.applySOBallCorrection = function () {
+      if (!activeModalMatchId || soEditingBallIndex === null) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      var b = inn.ballLog[soEditingBallIndex];
+      if (!b) return;
+
+      var type = document.getElementById("so-edit-type").value;
+      var runs = Math.max(0, Number(document.getElementById("so-edit-runs").value) || 0);
+      var wktKind = (document.getElementById("so-edit-wktkind") || {}).value || "Bowled";
+      var striker = document.getElementById("so-edit-striker").value;
+      var bowler = document.getElementById("so-edit-bowler").value;
+
+      b.striker = striker; b.bowler = bowler;
+      b.isWicket = (type === "wicket");
+      b.extraType = (type === "wd" || type === "nb" || type === "b" || type === "lb" || type === "bonus") ? type : "";
+      b.isLegal = (type !== "wd" && type !== "nb" && type !== "bonus");
+      b.totalRuns = b.isWicket ? 0 : (b.extraType === "wd" || b.extraType === "nb" ? Math.max(1, runs) : runs);
+      b.runsOffBat = (type === "run") ? b.totalRuns : 0;
+      if (b.isWicket) {
+        b.wicketKind = wktKind;
+        b.dismissalText = wktKind === "Run Out" ? "run out" : wktKind === "LBW" ? ("lbw b " + bowler) : (wktKind === "Stumped" ? ("st b " + bowler) : (wktKind === "Caught" ? ("c & b " + bowler) : ("b " + bowler)));
+      } else {
+        b.wicketKind = ""; b.dismissalText = "";
+      }
+      b.badge = b.isWicket ? "W" : b.extraType === "bonus" ? ("+" + b.totalRuns) : b.extraType ? (b.extraType.toUpperCase() + (b.totalRuns > 1 ? "+" + (b.totalRuns - 1) : "")) : String(b.runsOffBat);
+      b.commentary = b.extraType === "bonus"
+        ? ("[SO #" + so.num + "] Manual adjustment: +" + b.totalRuns + " run" + (b.totalRuns === 1 ? "" : "s") + " [Corrected]")
+        : ("[SO #" + so.num + "] " + bowler + " to " + striker + ", " + (b.isWicket ? ("OUT! (" + b.dismissalText + ")") : b.badge + " (" + b.totalRuns + " run" + (b.totalRuns === 1 ? "" : "s") + ")") + " [Corrected]");
+
+      soEditingBallIndex = null;
+      recomputeInningsFromBallLog(inn);
+      finalizeSOBallStep(st, so, inn, wasAlreadyLocked, true);
+      if (!outcomeModalState && activeModalMatchId) renderMatchModal();
+      showToast("Super Over delivery corrected!");
+    };
+
+    window.deleteSOBallAtIndex = function (ballIdx) {
+      if (!activeModalMatchId) return;
+      var st = publicState.matches[activeModalMatchId];
+      if (!requireMatchEditPermission(st)) return;
+      var so = st.superOvers && st.superOvers[activeSuperOverIdx];
+      if (!so) return;
+      var wasAlreadyLocked = isMatchLockedForScorer(st);
+      var inn = activeSuperOverInningsNum === 1 ? so.innings1 : so.innings2;
+      inn.ballLog.splice(ballIdx, 1);
+      soEditingBallIndex = null;
+      recomputeInningsFromBallLog(inn);
+      finalizeSOBallStep(st, so, inn, wasAlreadyLocked, false);
+      showToast("Super Over delivery deleted!");
+    };
+
+    // =========================================================================
     // 10. PRINT / EXPORT REPORTS (WITH EXPLICIT TBD QUALIFICATION KEY)
     // =========================================================================
     var PRINT_DESCRIPTIONS = {
@@ -4917,6 +6619,9 @@
       var pickerWrap = document.getElementById("print-match-picker-wrap");
       var descEl = document.getElementById("print-section-desc");
       if (!sel) return;
+      if (!isAdmin() && sel.value !== "single_match") {
+        sel.value = "single_match";
+      }
       var val = sel.value;
       if (descEl) descEl.textContent = PRINT_DESCRIPTIONS[val] || "";
       if (pickerWrap) {
@@ -4930,12 +6635,39 @@
         showToast("Print / PDF disabled in Public View-Only mode", "warn");
         return;
       }
+      var sectionSel = document.getElementById("print-section-select");
+      if (sectionSel) {
+        var allOptions = [
+          { val: "schedule", label: "Match Schedule & Results" },
+          { val: "bracket", label: "Tournament Bracket Summary" },
+          { val: "squads", label: "All Teams Playing XI Rosters" },
+          { val: "stats", label: "Stats & Leaderboard" },
+          { val: "fees", label: "Team Entry & Fee Ledger" },
+          { val: "single_match", label: "Single Match Official Scorecard (Sign-off Sheet)" },
+          { val: "venue_duty", label: "Venue-Wise & Day-Wise Ground Duty Schedule" },
+          { val: "awards", label: "Player of the Match & Awards Summary" },
+          { val: "selection_trial", label: "University Selection Trial Shortlist (24 Dec)" },
+          { val: "complete", label: "Complete Tournament Report" }
+        ];
+        var visibleOpts = isAdmin() ? allOptions : allOptions.filter(function (o) { return o.val === "single_match"; });
+        sectionSel.innerHTML = visibleOpts.map(function (o) {
+          return '<option value="' + o.val + '">' + escapeHtml(o.label) + '</option>';
+        }).join("");
+        sectionSel.value = isAdmin() ? (sectionSel.value || "schedule") : "single_match";
+      }
       var matchSel = document.getElementById("print-match-select");
       if (matchSel) {
-        matchSel.innerHTML = MATCH_DEFINITIONS.map(function (def) {
-          var t = resolveMatchTeams(def.id);
-          return '<option value="' + def.id + '">Match ' + def.num + ' (' + def.date + ') — ' + escapeHtml(t.shortA) + ' vs ' + escapeHtml(t.shortB) + '</option>';
-        }).join("");
+        var allowedMatches = MATCH_DEFINITIONS.map(function (bDef) {
+          return getMatchDef(bDef.id);
+        }).filter(function (def) {
+          return isAdmin() || canScoreVenue(def.venue);
+        });
+        matchSel.innerHTML = allowedMatches.length
+          ? allowedMatches.map(function (def) {
+              var t = resolveMatchTeams(def.id);
+              return '<option value="' + def.id + '">Match ' + def.num + ' (' + def.date + ' • ' + escapeHtml(def.venue) + ') — ' + escapeHtml(t.shortA) + ' vs ' + escapeHtml(t.shortB) + '</option>';
+            }).join("")
+          : '<option value="">No matches assigned to your venue</option>';
       }
       window.onPrintSectionChange();
       document.getElementById("print-modal").classList.remove("hidden");
@@ -4987,6 +6719,22 @@
         out.push('</tbody></table></div>');
       });
 
+      if (Array.isArray(st.superOvers) && st.superOvers.length) {
+        st.superOvers.forEach(function (so) {
+          [so.innings1, so.innings2].forEach(function (rawSoInn, sIdx) {
+            var sInn = normalizeInnings(rawSoInn, sIdx === 0 ? "B" : "A", sIdx === 0 ? "A" : "B");
+            var sBatName = sInn.batSide === "A" ? t.shortA : t.shortB;
+            out.push('<div style="margin-top:8px;border:1px solid #d97706;padding:6px;border-radius:6px;background:#fffbeb;">');
+            out.push('<div style="font-size:11px;font-weight:bold;color:#92400e;display:flex;justify-content:space-between;"><span>⚡ Super Over' + (so.num > 1 ? ' #' + so.num : '') + ' • Innings ' + (sIdx + 1) + ': ' + escapeHtml(sBatName) + '</span><span>' + sInn.runs + '/' + sInn.wickets + ' (' + escapeHtml(sInn.overs) + ' / 1.0 Ov)</span></div>');
+            out.push('<table style="width:100%;border-collapse:collapse;font-size:10px;margin-top:4px;"><thead><tr><th style="padding:3px;border:1px solid #fcd34d;text-align:left;">Batter</th><th style="padding:3px;border:1px solid #fcd34d;text-align:left;">Dismissal</th><th style="padding:3px;border:1px solid #fcd34d;text-align:right;">R</th><th style="padding:3px;border:1px solid #fcd34d;text-align:right;">B</th></tr></thead><tbody>');
+            (sInn.batting || []).forEach(function (b) {
+              out.push('<tr><td style="padding:3px;border:1px solid #fcd34d;font-weight:bold;">' + escapeHtml(b.name) + '</td><td style="padding:3px;border:1px solid #fcd34d;">' + escapeHtml(b.dismissal || "not out") + '</td><td style="padding:3px;border:1px solid #fcd34d;text-align:right;font-weight:bold;">' + (b.runs || 0) + '</td><td style="padding:3px;border:1px solid #fcd34d;text-align:right;">' + (b.balls || 0) + '</td></tr>');
+            });
+            out.push('</tbody></table></div>');
+          });
+        });
+      }
+
       out.push('</div>');
       return out.join("");
     }
@@ -4995,6 +6743,18 @@
       if (!isScorer()) return;
       var sectionEl = document.getElementById("print-section-select");
       var section = sectionEl ? sectionEl.value : "schedule";
+      if (!isAdmin() && section !== "single_match") {
+        showToast("Only Admin can print or export full tournament reports.", "error");
+        return;
+      }
+      if (section === "single_match" && !isAdmin()) {
+        var chkMid = (document.getElementById("print-match-select") || {}).value || "";
+        var chkDef = chkMid ? getMatchDef(chkMid) : null;
+        if (!chkDef || !canScoreVenue(chkDef.venue)) {
+          showToast("Access denied: You can only print scorecards for matches assigned to your venue.", "error");
+          return;
+        }
+      }
       var lb = computeLeaderboards();
 
       var parts = [
