@@ -2140,7 +2140,7 @@
                 '<tbody class="divide-y divide-slate-100">' +
                   (inn.batting.length ? inn.batting.map(function (b) {
                     var sr = b.balls > 0 ? ((b.runs / b.balls) * 100).toFixed(1) : "0.0";
-                    return '<tr><td class="py-2 px-3 font-bold text-slate-900">' + escapeHtml(b.name) + '</td><td class="py-2 px-3 text-slate-500">' + escapeHtml(b.dismissal || "not out") + '</td><td class="py-2 px-2 text-right font-black">' + (b.runs || 0) + '</td><td class="py-2 px-2 text-right">' + (b.balls || 0) + '</td><td class="py-2 px-2 text-right">' + (b.fours || 0) + '</td><td class="py-2 px-2 text-right">' + (b.sixes || 0) + '</td><td class="py-2 px-3 text-right text-slate-500">' + sr + '</td></tr>';
+                    return '<tr><td class="py-2 px-3 font-bold text-slate-900">' + escapeHtml(b.name) + ((!(b.dismissal) || b.dismissal === "not out" || b.dismissal === "retired hurt") ? ' *' : '') + '</td><td class="py-2 px-3 text-slate-500">' + escapeHtml(b.dismissal || "not out") + '</td><td class="py-2 px-2 text-right font-black">' + (b.runs || 0) + '</td><td class="py-2 px-2 text-right">' + (b.balls || 0) + '</td><td class="py-2 px-2 text-right">' + (b.fours || 0) + '</td><td class="py-2 px-2 text-right">' + (b.sixes || 0) + '</td><td class="py-2 px-3 text-right text-slate-500">' + sr + '</td></tr>';
                   }).join("") : '<tr><td colspan="7" class="py-3 px-3 text-slate-400 italic">No batting figures recorded</td></tr>') +
                 '</tbody>' +
               '</table>' +
@@ -2181,7 +2181,7 @@
               '<thead class="bg-amber-50/70 text-amber-900 border-b border-amber-200"><tr><th class="py-1.5 px-3">Batter</th><th class="py-1.5 px-3">Dismissal</th><th class="py-1.5 px-2 text-right">R</th><th class="py-1.5 px-2 text-right">B</th><th class="py-1.5 px-2 text-right">4s</th><th class="py-1.5 px-2 text-right">6s</th></tr></thead>' +
               '<tbody class="divide-y divide-amber-100">' +
                 (sInn.batting.length ? sInn.batting.map(function (b) {
-                  return '<tr><td class="py-1.5 px-3 font-bold text-slate-900">' + escapeHtml(b.name) + '</td><td class="py-1.5 px-3 text-slate-500">' + escapeHtml(b.dismissal || "not out") + '</td><td class="py-1.5 px-2 text-right font-black">' + (b.runs || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.balls || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.fours || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.sixes || 0) + '</td></tr>';
+                  return '<tr><td class="py-1.5 px-3 font-bold text-slate-900">' + escapeHtml(b.name) + ((!(b.dismissal) || b.dismissal === "not out" || b.dismissal === "retired hurt") ? ' *' : '') + '</td><td class="py-1.5 px-3 text-slate-500">' + escapeHtml(b.dismissal || "not out") + '</td><td class="py-1.5 px-2 text-right font-black">' + (b.runs || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.balls || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.fours || 0) + '</td><td class="py-1.5 px-2 text-right">' + (b.sixes || 0) + '</td></tr>';
                 }).join("") : '<tr><td colspan="6" class="py-2 px-3 text-slate-400 italic">No Super Over balls bowled yet</td></tr>') +
               '</tbody></table></div>' +
             '<div class="px-3.5 py-1.5 bg-amber-50/60 border-t border-amber-200 text-[11px] text-amber-950 flex justify-between">' +
@@ -4258,7 +4258,7 @@
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
             '<div><label class="block font-bold text-rose-900 mb-1">Dismissal Type</label>' +
               '<select id="wkt-kind" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
-                '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option>' +
+                '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option><option value="Retired Hurt">Retired Hurt (Not Out)</option><option value="Retired Out">Retired Out (Wicket)</option>' +
               '</select>' +
             '</div>' +
             '<div><label class="block font-bold text-rose-900 mb-1">Fielder (Optional)</label>' +
@@ -4300,7 +4300,7 @@
               '</div>' +
               '<div><label class="block font-bold text-amber-900 mb-1">Wicket Kind (if OUT)</label>' +
                 '<select id="edit-ball-wktkind" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white">' +
-                  ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket"].map(function (wk) {
+                  ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket", "Retired Hurt", "Retired Out"].map(function (wk) {
                     return '<option value="' + wk + '"' + ((eb.wicketKind || "Bowled") === wk ? ' selected' : '') + '>' + wk + '</option>';
                   }).join("") +
                 '</select>' +
@@ -4462,10 +4462,24 @@
               '<button type="button" onclick="window.recordBallEvent(\'run\', 4)" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer">4 (Four)</button>' +
               '<button type="button" onclick="window.recordBallEvent(\'run\', 6)" class="py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm cursor-pointer">6 (Six)</button>' +
               '<button type="button" onclick="window.recordBallEvent(\'wd\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD (+1)</button>' +
-              '<button type="button" onclick="window.recordBallEvent(\'wd\', 5)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD + 4</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'wd\', 2)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD+1 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'wd\', 3)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD + 2</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'wd\', 4)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD+3 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'wd\', 5)" class="py-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">WD + 4</button>' +
               '<button type="button" onclick="window.recordBallEvent(\'nb\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB (+1)</button>' +
-              '<button type="button" onclick="window.recordBallEvent(\'b\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye (+1)</button>' +
-              '<button type="button" onclick="window.recordBallEvent(\'lb\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB (+1)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'nb\', 2)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB+1 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'nb\', 3)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB + 2</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'nb\', 4)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB+3 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'nb\', 5)" class="py-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">NB + 4</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'nb\', 7)" class="py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-black cursor-pointer">NB + 6</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'b\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 1 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'b\', 2)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 2</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'b\', 3)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 3 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'b\', 4)" class="py-2.5 rounded-xl bg-blue-200 hover:bg-blue-300 text-blue-950 font-black cursor-pointer">Bye 4</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'lb\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 1 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'lb\', 2)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 2</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'lb\', 3)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 3 (⇄)</button>' +
+              '<button type="button" onclick="window.recordBallEvent(\'lb\', 4)" class="py-2.5 rounded-xl bg-blue-200 hover:bg-blue-300 text-blue-950 font-black cursor-pointer">LB 4</button>' +
               '<button type="button" onclick="window.toggleWicketBox(true)" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">☝️ WICKET</button>' +
             '</div>' +
             '<div class="pt-3 border-t border-slate-200">' +
@@ -5355,23 +5369,29 @@
         ot.bowler = ev.bowler;
 
         if (ev.extraType === "wd") {
-          extras.wd += ev.totalRuns;
-          bowl.runs += ev.totalRuns;
-          ot.bowlerRuns += ev.totalRuns;
+          // ICC Law 22: All runs from a Wide go to team extras (wd) & bowler's runs conceded; not a legal ball or ball faced.
+          var wdRuns = Math.max(1, Number(ev.totalRuns) || 1);
+          extras.wd += wdRuns;
+          bowl.runs += wdRuns;
+          ot.bowlerRuns += wdRuns;
         } else if (ev.extraType === "nb") {
+          // ICC Law 21: 1-run penalty to extras (nb); runs off the bat go to batter & bowler; ball faced counts, legal ball does not.
+          var nbTotal = Math.max(1, Number(ev.totalRuns) || 1);
           extras.nb += 1;
-          var batPart = Math.max(0, (ev.totalRuns || 1) - 1);
+          var batPart = Math.max(0, nbTotal - 1);
           bat.runs += batPart;
           bat.balls += 1;
           if (batPart === 4) bat.fours++;
           if (batPart === 6) bat.sixes++;
-          bowl.runs += ev.totalRuns;
-          ot.bowlerRuns += ev.totalRuns;
+          bowl.runs += nbTotal;
+          ot.bowlerRuns += nbTotal;
         } else if (ev.extraType === "b") {
-          extras.b += ev.totalRuns;
+          // ICC Law 23: Byes go to extras (b) only; NOT charged to bowler or batter runs; legal ball & ball faced count.
+          extras.b += Math.max(0, Number(ev.totalRuns) || 0);
           bat.balls += 1;
         } else if (ev.extraType === "lb") {
-          extras.lb += ev.totalRuns;
+          // ICC Law 23: Leg Byes go to extras (lb) only; NOT charged to bowler or batter runs; legal ball & ball faced count.
+          extras.lb += Math.max(0, Number(ev.totalRuns) || 0);
           bat.balls += 1;
         } else {
           bat.runs += ev.runsOffBat;
@@ -5388,10 +5408,14 @@
           ot.legal += 1;
         }
         if (ev.isWicket) {
-          wickets += 1;
-          if (ev.wicketKind !== "Run Out") bowl.wickets += 1;
-          bat.dismissal = ev.dismissalText || ("b " + (ev.bowler || "Bowler"));
-          fow.push(runs + "/" + wickets + " (" + bat.name + ", " + ovLabel + " ov)");
+          var isRetiredHurt = (ev.wicketKind === "Retired Hurt");
+          var isNonBowlerWicket = (ev.wicketKind === "Run Out" || ev.wicketKind === "Retired Out" || isRetiredHurt);
+          bat.dismissal = ev.dismissalText || (isRetiredHurt ? "retired hurt" : (ev.wicketKind === "Retired Out" ? "retired out" : ("b " + (ev.bowler || "Bowler"))));
+          if (!isRetiredHurt) {
+            wickets += 1;
+            if (!isNonBowlerWicket) bowl.wickets += 1;
+            fow.push(runs + "/" + wickets + " (" + bat.name + ", " + ovLabel + " ov)");
+          }
         }
       });
 
@@ -5466,6 +5490,37 @@
       });
     }
 
+    // ICC Strike Rotation Helper:
+    // - Normal run / Bye / Leg Bye: rotate when runs completed is odd (1, 3, 5...).
+    // - Wide / No Ball: subtract the 1-run extra penalty first; rotate when additional runs completed is odd (1 or 3).
+    // - Boundary (4/6) or Bonus/Penalty: no run-based strike rotation.
+    function shouldRotateStrikeForDelivery(extraType, totalRuns) {
+      if (extraType === "bonus") return false;
+      var t = Math.max(0, Number(totalRuns) || 0);
+      if (extraType === "wd" || extraType === "nb") {
+        var extraTaken = Math.max(0, t - 1);
+        return (extraTaken % 2 === 1);
+      }
+      return (t % 2 === 1);
+    }
+
+    function recomputeCreaseFromLastBall(inn) {
+      var log = inn && Array.isArray(inn.ballLog) ? inn.ballLog : [];
+      if (!log.length) return;
+      var last = log[log.length - 1];
+      if (!last || !last.striker) return;
+      var s = last.striker;
+      var ns = last.nonStriker || inn.nonStriker || s;
+      if (!last.isWicket && shouldRotateStrikeForDelivery(last.extraType, last.totalRuns)) {
+        var tmp = s; s = ns; ns = tmp;
+      }
+      if (last.isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
+        var tmp2 = s; s = ns; ns = tmp2;
+      }
+      inn.striker = s;
+      inn.nonStriker = ns;
+    }
+
     window.recordBallEvent = function (type, val) {
       if (!activeModalMatchId) return;
       var st = publicState.matches[activeModalMatchId];
@@ -5511,7 +5566,7 @@
       inn.freeHit = (type === "nb");
       recomputeInningsFromBallLog(inn);
 
-      if (totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+      if (shouldRotateStrikeForDelivery(extraType, totalRuns)) {
         var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
       }
       var completedOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
@@ -5600,7 +5655,7 @@
       inn.freeHit = (type === "nb");
       recomputeInningsFromBallLog(inn);
 
-      if (type !== "bonus" && totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+      if (shouldRotateStrikeForDelivery(extraType, totalRuns)) {
         var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
       }
       var completedOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
@@ -5654,6 +5709,8 @@
         : kind === "Stumped" && fielder ? ("st " + fielder + " b " + bowler)
         : kind === "Run Out" ? ("run out" + (fielder ? " (" + fielder + ")" : ""))
         : kind === "LBW" ? ("lbw b " + bowler)
+        : kind === "Retired Hurt" ? "retired hurt"
+        : kind === "Retired Out" ? "retired out"
         : ("b " + bowler);
 
       inn.ballLog.push({
@@ -5774,7 +5831,7 @@
       b.runsOffBat = (type === "run") ? b.totalRuns : 0;
       if (b.isWicket) {
         b.wicketKind = wktKind;
-        b.dismissalText = wktKind === "Run Out" ? "run out" : wktKind === "LBW" ? ("lbw b " + bowler) : (wktKind === "Stumped" ? ("st b " + bowler) : (wktKind === "Caught" ? ("c & b " + bowler) : ("b " + bowler)));
+        b.dismissalText = wktKind === "Run Out" ? "run out" : wktKind === "LBW" ? ("lbw b " + bowler) : (wktKind === "Stumped" ? ("st b " + bowler) : (wktKind === "Caught" ? ("c & b " + bowler) : (wktKind === "Retired Hurt" ? "retired hurt" : (wktKind === "Retired Out" ? "retired out" : ("b " + bowler)))));
       } else {
         b.wicketKind = "";
         b.dismissalText = "";
@@ -5793,6 +5850,7 @@
       var fixedNum = editingBallIndex + 1;
       editingBallIndex = null;
       recomputeInningsFromBallLog(inn);
+      recomputeCreaseFromLastBall(inn);
       var def = getMatchDef(activeModalMatchId);
       var teams = resolveMatchTeams(activeModalMatchId);
       var finishedNow = syncLiveMatchStatusAndResult(st, def, teams, {
@@ -5815,6 +5873,7 @@
       inn.ballLog.splice(ballIdx, 1);
       editingBallIndex = null;
       recomputeInningsFromBallLog(inn);
+      recomputeCreaseFromLastBall(inn);
       var def = getMatchDef(activeModalMatchId);
       var teams = resolveMatchTeams(activeModalMatchId);
       syncLiveMatchStatusAndResult(st, def, teams, { openOutcomePopupIfConcluded: false, wasAlreadyLocked: wasAlreadyLocked });
@@ -6160,7 +6219,7 @@
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
             '<div><label class="block font-bold text-rose-900 mb-1">Dismissal Type</label>' +
               '<select id="so-wkt-kind" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
-                '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option>' +
+                '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option><option value="Retired Hurt">Retired Hurt (Not Out)</option><option value="Retired Out">Retired Out (Wicket)</option>' +
               '</select>' +
             '</div>' +
             '<div><label class="block font-bold text-rose-900 mb-1">Fielder (Optional)</label>' +
@@ -6208,7 +6267,7 @@
               '</div>' +
               '<div><label class="block font-bold text-amber-900 mb-1">Wicket Kind</label>' +
                 '<select id="so-edit-wktkind" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 bg-white">' +
-                  ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket"].map(function (wk) {
+                  ["Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket", "Retired Hurt", "Retired Out"].map(function (wk) {
                     return '<option value="' + wk + '"' + ((seb.wicketKind || "Bowled") === wk ? ' selected' : '') + '>' + wk + '</option>';
                   }).join("") +
                 '</select>' +
@@ -6302,10 +6361,24 @@
             '<button type="button" onclick="window.recordSOBallEvent(\'run\', 4)" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm cursor-pointer">4 (Four)</button>' +
             '<button type="button" onclick="window.recordSOBallEvent(\'run\', 6)" class="py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-black text-sm cursor-pointer">6 (Six)</button>' +
             '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD (+1)</button>' +
-            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 5)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD + 4</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 2)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD+1 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 3)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD + 2</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 4)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">WD+3 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'wd\', 5)" class="py-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">WD + 4</button>' +
             '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 1)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB (+1)</button>' +
-            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye (+1)</button>' +
-            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB (+1)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 2)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB+1 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 3)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB + 2</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 4)" class="py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold cursor-pointer">NB+3 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 5)" class="py-2.5 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">NB + 4</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'nb\', 7)" class="py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-black cursor-pointer">NB + 6</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 1 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 2)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 2</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 3)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">Bye 3 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'b\', 4)" class="py-2.5 rounded-xl bg-blue-200 hover:bg-blue-300 text-blue-950 font-black cursor-pointer">Bye 4</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 1)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 1 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 2)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 2</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 3)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 3 (⇄)</button>' +
+            '<button type="button" onclick="window.recordSOBallEvent(\'lb\', 4)" class="py-2.5 rounded-xl bg-blue-200 hover:bg-blue-300 text-blue-950 font-black cursor-pointer">LB 4</button>' +
             '<button type="button" onclick="window.toggleSOWicketBox(true)" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">☝️ WICKET</button>' +
           '</div>' +
           '<div class="pt-3 border-t border-slate-200">' +
@@ -6529,7 +6602,7 @@
 
       inn.freeHit = (type === "nb");
       recomputeInningsFromBallLog(inn);
-      if (totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+      if (shouldRotateStrikeForDelivery(extraType, totalRuns)) {
         var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
       }
       var completedSOOver = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
@@ -6590,7 +6663,7 @@
       });
       inn.freeHit = (type === "nb");
       recomputeInningsFromBallLog(inn);
-      if (type !== "bonus" && totalRuns % 2 === 1 && extraType !== "wd" && extraType !== "nb") {
+      if (shouldRotateStrikeForDelivery(extraType, totalRuns)) {
         var t = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t;
       }
       if (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0) {
@@ -6626,6 +6699,8 @@
         : kind === "Stumped" && fielder ? ("st " + fielder + " b " + bowler)
         : kind === "Run Out" ? ("run out" + (fielder ? " (" + fielder + ")" : ""))
         : kind === "LBW" ? ("lbw b " + bowler)
+        : kind === "Retired Hurt" ? "retired hurt"
+        : kind === "Retired Out" ? "retired out"
         : ("b " + bowler);
 
       inn.ballLog.push({
@@ -6709,7 +6784,7 @@
       b.runsOffBat = (type === "run") ? b.totalRuns : 0;
       if (b.isWicket) {
         b.wicketKind = wktKind;
-        b.dismissalText = wktKind === "Run Out" ? "run out" : wktKind === "LBW" ? ("lbw b " + bowler) : (wktKind === "Stumped" ? ("st b " + bowler) : (wktKind === "Caught" ? ("c & b " + bowler) : ("b " + bowler)));
+        b.dismissalText = wktKind === "Run Out" ? "run out" : wktKind === "LBW" ? ("lbw b " + bowler) : (wktKind === "Stumped" ? ("st b " + bowler) : (wktKind === "Caught" ? ("c & b " + bowler) : (wktKind === "Retired Hurt" ? "retired hurt" : (wktKind === "Retired Out" ? "retired out" : ("b " + bowler)))));
       } else {
         b.wicketKind = ""; b.dismissalText = "";
       }
@@ -6720,6 +6795,7 @@
 
       soEditingBallIndex = null;
       recomputeInningsFromBallLog(inn);
+      recomputeCreaseFromLastBall(inn);
       finalizeSOBallStep(st, so, inn, wasAlreadyLocked, true);
       if (!outcomeModalState && activeModalMatchId) renderMatchModal();
       showToast("Super Over delivery corrected!");
@@ -6736,6 +6812,7 @@
       inn.ballLog.splice(ballIdx, 1);
       soEditingBallIndex = null;
       recomputeInningsFromBallLog(inn);
+      recomputeCreaseFromLastBall(inn);
       finalizeSOBallStep(st, so, inn, wasAlreadyLocked, false);
       showToast("Super Over delivery deleted!");
     };
@@ -7103,9 +7180,67 @@
         addAwardsSection();
       }
 
+      // Standardized Abbreviations & Short Symbols End Note on every report page
+      parts.push(
+        '<div style="margin-top:22px;padding-top:10px;border-top:1.5px solid #cbd5e1;font-size:9.5px;color:#334155;line-height:1.55;page-break-inside:avoid;">' +
+          '<div style="font-weight:bold;color:#0b1933;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.4px;">Legend / Explanation of Short Symbols &amp; Abbreviations</div>' +
+          '<div>' +
+            '<strong>Batting &amp; Bowling:</strong> ' +
+            '<strong>R</strong> = Runs &bull; <strong>B</strong> = Balls Faced &bull; <strong>4s / 6s</strong> = Fours / Sixes &bull; <strong>SR</strong> = Strike Rate ((R &divide; B) &times; 100) &bull; ' +
+            '<strong>O / Ov</strong> = Overs (6 legal balls) &bull; <strong>M</strong> = Maiden Over &bull; <strong>W / Wkts</strong> = Wickets &bull; <strong>Econ</strong> = Economy Rate (R &divide; Ov) &bull; ' +
+            '<strong>CRR</strong> = Current Run Rate &bull; <strong>RRR</strong> = Required Run Rate &bull; <strong>FoW</strong> = Fall of Wickets' +
+          '</div>' +
+          '<div>' +
+            '<strong>Extras (ICC Rules):</strong> ' +
+            '<strong>wd / WD</strong> = Wide (not a legal ball; charged to bowler) &bull; <strong>nb / NB</strong> = No Ball (+1 extra; not a legal ball; free hit next ball) &bull; ' +
+            '<strong>b / B</strong> = Bye &bull; <strong>lb / LB</strong> = Leg Bye (not charged to bowler or maiden) &bull; <strong>&#8644;</strong> = Strike Rotates' +
+          '</div>' +
+          '<div>' +
+            '<strong>Dismissals &amp; Roles:</strong> ' +
+            '<strong>*</strong> = Not Out / Retired Hurt &bull; <strong>b</strong> = Bowled &bull; <strong>c</strong> = Caught &bull; <strong>lbw</strong> = Leg Before Wicket &bull; <strong>st</strong> = Stumped &bull; <strong>ro</strong> = Run Out &bull; <strong>rh</strong> = Retired Hurt &bull; <strong>ret. out</strong> = Retired Out &bull; ' +
+            '<strong>(C)</strong> = Captain &bull; <strong>(WK)</strong> = Wicket-Keeper &bull; <strong>PoM</strong> = Player of the Match' +
+          '</div>' +
+          '<div>' +
+            '<strong>Tournament &amp; Fixtures:</strong> ' +
+            '<strong>M#</strong> = Match Number &bull; <strong>TBD</strong> = To Be Decided &bull; <strong>W.O.</strong> = Walkover &bull; <strong>SO</strong> = Super Over &bull; ' +
+            '<strong>SBN / SMPR</strong> = SBN PG College, Shrimadhopur &bull; <strong>NKT</strong> = Neem Ka Thana &bull; <strong>JJN</strong> = Jhunjhunu' +
+          '</div>' +
+        '</div>'
+      );
+
       parts.push('</div>');
       var bodyMarkup = parts.join("");
-      var docStart = "<!DOCTYPE html><" + "html><" + "head><meta charset='UTF-8'><title>PDUSU Cricket 2026-27 Official Report</title><" + "/head><" + "body>";
+      var reportStyles = [
+        "<style>",
+        "@page { size: A4; margin: 12mm; }",
+        "* { box-sizing: border-box; }",
+        "body { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; color: #0f172a; background: #f1f5f9; margin: 0; padding: 18px; line-height: 1.45; }",
+        "body > div { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-top: 6px solid #f97316; border-radius: 12px; padding: 24px 28px; box-shadow: 0 10px 25px rgba(7,17,36,0.08); }",
+        "h1 { color: #0b1933; font-size: 20px; font-weight: 900; letter-spacing: -0.3px; margin: 0 0 4px; }",
+        "h2 { color: #0b1933; font-size: 14px; font-weight: 800; background: linear-gradient(90deg, #0b1933 0%, #1d3a6e 100%); color: #ffffff !important; padding: 8px 12px; border-radius: 7px; border-left: 4px solid #f97316; margin: 18px 0 8px; page-break-after: avoid; }",
+        "h3 { color: #1d3a6e; font-size: 12.5px; font-weight: 800; margin: 12px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #f97316; display: inline-block; page-break-after: avoid; }",
+        "p { margin: 4px 0 8px; color: #334155; }",
+        "table { width: 100% !important; border-collapse: collapse !important; margin: 8px 0 14px !important; font-size: 11px !important; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 2px rgba(15,23,42,0.05); page-break-inside: auto; }",
+        "thead { display: table-header-group; }",
+        "tr { page-break-inside: avoid; }",
+        "th { background: #0b1933 !important; color: #ffffff !important; font-weight: 700 !important; padding: 7px 8px !important; border: 1px solid #0b1933 !important; text-transform: uppercase; font-size: 9.5px !important; letter-spacing: 0.4px; }",
+        "td { padding: 6px 8px !important; border: 1px solid #e2e8f0 !important; color: #0f172a; vertical-align: middle; }",
+        "tbody tr:nth-child(even) td { background: #f8fafc; }",
+        "tbody tr:hover td { background: #fff7ed; }",
+        "strong { color: #0b1933; }",
+        "h2 strong { color: #ffffff; }",
+        ".report-print-bar { max-width: 960px; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; }",
+        ".report-print-btn { background: #0b1933; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 12px; cursor: pointer; }",
+        ".report-print-btn:hover { background: #f97316; }",
+        "@media print {",
+        "  body { background: #ffffff !important; padding: 0 !important; }",
+        "  body > div { border: none !important; border-top: 5px solid #f97316 !important; border-radius: 0 !important; box-shadow: none !important; padding: 10px 4px !important; max-width: 100% !important; }",
+        "  h2, th { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }",
+        "  .no-print-bar { display: none !important; }",
+        "}",
+        "</style>"
+      ].join("");
+      var docStart = "<!DOCTYPE html><" + "html><" + "head><meta charset='UTF-8'><title>PDUSU Cricket 2026-27 Official Report</title>" + reportStyles + "<" + "/head><" + "body>" + (mode === "download" ? "<div class='report-print-bar no-print-bar'><button class='report-print-btn' onclick='window.print()'>&#128424; Print / Save as PDF</button></div>" : "");
       var docEnd = "<" + "/body><" + "/html>";
 
       if (mode === "download") {
