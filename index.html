@@ -452,12 +452,13 @@
             <option value="bracket">Tournament Bracket Summary</option>
             <option value="squads">All Teams Playing XI Rosters</option>
             <option value="stats">Stats &amp; Leaderboard</option>
-            <option value="fees">Team Entry &amp; Fee Ledger</option>
+            <option value="fees">Separate Report: Team Entry &amp; Fee Ledger (Confidential)</option>
+            <option value="trial_fees">Separate Report: Selection Trial Fee Ledger (24 Dec)</option>
             <option value="single_match">Single Match Official Scorecard (Sign-off Sheet)</option>
             <option value="venue_duty">Venue-Wise &amp; Day-Wise Ground Duty Schedule</option>
             <option value="awards">Player of the Match &amp; Awards Summary</option>
             <option value="selection_trial">University Selection Trial Shortlist (24 Dec)</option>
-            <option value="complete">Complete Tournament Report</option>
+            <option value="complete">Complete Tournament Report (Excludes All Fees)</option>
           </select>
         </div>
 
@@ -998,7 +999,7 @@
     }
 
     var publicState = createDefaultPublicState();
-    var feeState = { payments: {} };
+    var feeState = { payments: {}, trialParticipants: [] };
 
     function getBaseMatchDef(matchId) {
       for (var i = 0; i < MATCH_DEFINITIONS.length; i++) {
@@ -1372,7 +1373,10 @@
         var rawFee = safeStorageGet(LOCAL_FEES_KEY);
         if (rawFee) {
           var parsedFee = JSON.parse(rawFee);
-          if (parsedFee) feeState = Object.assign({ payments: {} }, parsedFee);
+          if (parsedFee) {
+            feeState = Object.assign({ payments: {}, trialParticipants: [] }, parsedFee);
+            if (!Array.isArray(feeState.trialParticipants)) feeState.trialParticipants = [];
+          }
         }
       } catch (e) {}
     }
@@ -1542,7 +1546,8 @@
               if (isScorer()) {
                 fbDb.collection("tournaments").doc("pdusu_2026_fees").get().then(function (snap) {
                   if (snap.exists) {
-                    feeState = Object.assign({ payments: {} }, snap.data());
+                    feeState = Object.assign({ payments: {}, trialParticipants: [] }, snap.data());
+                    if (!Array.isArray(feeState.trialParticipants)) feeState.trialParticipants = [];
                     renderAll();
                   }
                 });
@@ -3053,7 +3058,79 @@
               '</tr>';
             }).join("") +
           '</tbody>' +
-        '</table></div>';
+        '</table></div>' +
+        (function () {
+          var trials = Array.isArray(feeState.trialParticipants) ? feeState.trialParticipants : [];
+          var trialTotal = trials.reduce(function (sum, item) { return sum + (Number(item.amount) || 0); }, 0);
+          var collegeListOpts = TEAMS.map(function (t) {
+            return '<option value="' + escapeHtml(t.name) + '"></option>';
+          }).join("");
+
+          var trialRows = trials.length ? trials.map(function (tr, idx) {
+            return '<tr class="hover:bg-slate-50">' +
+              '<td class="py-2 px-2.5 font-black">' + (idx + 1) + '</td>' +
+              '<td class="py-2 px-2.5"><input type="text" value="' + escapeHtml(tr.playerName) + '" onchange="window.updateTrialParticipant(' + idx + ', \'playerName\', this.value)" class="w-full min-w-[130px] px-2 py-1 rounded-lg border border-slate-300 font-bold text-slate-900" /></td>' +
+              '<td class="py-2 px-2.5"><input type="text" value="' + escapeHtml(tr.fatherName || "") + '" placeholder="Father\'s name" onchange="window.updateTrialParticipant(' + idx + ', \'fatherName\', this.value)" class="w-full min-w-[130px] px-2 py-1 rounded-lg border border-slate-300 font-semibold" /></td>' +
+              '<td class="py-2 px-2.5"><input type="text" list="trial-college-datalist" value="' + escapeHtml(tr.collegeName) + '" onchange="window.updateTrialParticipant(' + idx + ', \'collegeName\', this.value)" class="w-full min-w-[150px] px-2 py-1 rounded-lg border border-slate-300 font-semibold" /></td>' +
+              '<td class="py-2 px-2.5"><input type="number" min="0" value="' + (Number(tr.amount) || 0) + '" onchange="window.updateTrialParticipant(' + idx + ', \'amount\', this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-300 font-bold text-right" /></td>' +
+              '<td class="py-2 px-2.5"><input type="text" value="' + escapeHtml(tr.receiptNo || "") + '" placeholder="Receipt #" onchange="window.updateTrialParticipant(' + idx + ', \'receiptNo\', this.value)" class="w-32 px-2 py-1 rounded-lg border border-slate-300" /></td>' +
+              '<td class="py-2 px-2.5 text-slate-500 font-semibold">24 Dec 2026</td>' +
+              '<td class="py-2 px-2.5 text-center"><button type="button" onclick="window.removeTrialParticipant(' + idx + ')" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">✕</button></td>' +
+            '</tr>';
+          }).join("") : '<tr><td colspan="8" class="py-4 px-3 text-center text-slate-400 italic">No trial participants entered yet for 24 Dec 2026.</td></tr>';
+
+          return '<div class="mt-8 pt-6 border-t-2 border-slate-200 space-y-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-3">' +
+              '<div>' +
+                '<h3 class="text-base sm:text-lg font-black text-navy-900">🏃 University Selection Trial Participants (24 Dec 2026)</h3>' +
+                '<p class="text-xs text-slate-500">Manual entry for players attending the selection trial on <strong>24 Dec 2026, 8:00 AM at SBN PG College, SMPR</strong>. Kept separate from the Complete Tournament Report.</p>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-2 text-xs font-black">' +
+                '<span class="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-300 text-navy-900">Participants: ' + trials.length + '</span>' +
+                '<span class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">Trial Fees Collected: ₹' + trialTotal.toLocaleString("en-IN") + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<datalist id="trial-college-datalist">' + collegeListOpts + '</datalist>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 items-end text-xs">' +
+              '<div class="sm:col-span-2">' +
+                '<label class="block font-bold text-slate-700 mb-1">Player Name *</label>' +
+                '<input id="trial-player-name" type="text" placeholder="Enter player full name" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+              '</div>' +
+              '<div class="sm:col-span-2">' +
+                '<label class="block font-bold text-slate-700 mb-1">Father\'s Name</label>' +
+                '<input id="trial-father-name" type="text" placeholder="Enter father\'s name" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+              '</div>' +
+              '<div class="sm:col-span-3">' +
+                '<label class="block font-bold text-slate-700 mb-1">College Name *</label>' +
+                '<input id="trial-college-name" type="text" list="trial-college-datalist" placeholder="Select or type college" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+              '</div>' +
+              '<div class="sm:col-span-2">' +
+                '<label class="block font-bold text-slate-700 mb-1">Trial Fee (₹) *</label>' +
+                '<input id="trial-fee-amount" type="number" min="0" placeholder="e.g. 200" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" />' +
+              '</div>' +
+              '<div class="sm:col-span-1">' +
+                '<label class="block font-bold text-slate-700 mb-1">Receipt No.</label>' +
+                '<input id="trial-receipt-no" type="text" placeholder="TR-001" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+              '</div>' +
+              '<div class="sm:col-span-2">' +
+                '<button type="button" onclick="window.addTrialParticipant()" class="w-full py-2 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">+ Add Entry</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+              '<thead class="bg-slate-100 text-slate-600"><tr>' +
+                '<th class="py-2.5 px-2.5">#</th>' +
+                '<th class="py-2.5 px-2.5">Player Name</th>' +
+                '<th class="py-2.5 px-2.5">Father\'s Name</th>' +
+                '<th class="py-2.5 px-2.5">College Name</th>' +
+                '<th class="py-2.5 px-2.5 text-right">Trial Fee (₹)</th>' +
+                '<th class="py-2.5 px-2.5">Receipt No.</th>' +
+                '<th class="py-2.5 px-2.5">Trial Date</th>' +
+                '<th class="py-2.5 px-2.5 text-center">Remove</th>' +
+              '</tr></thead>' +
+              '<tbody class="divide-y divide-slate-100">' + trialRows + '</tbody>' +
+            '</table></div>' +
+          '</div>';
+        })();
     }
 
     window.updateTeamFee = function (tid, paidVal, receiptVal, matchesVal) {
@@ -3066,6 +3143,71 @@
       persistFeeState().then(function () {
         renderFeeLedger();
         showToast("Fee ledger updated (₹1,600/match)");
+      });
+    };
+
+    window.addTrialParticipant = function () {
+      if (!isScorer()) return;
+      var pName = (document.getElementById("trial-player-name").value || "").trim();
+      var fName = ((document.getElementById("trial-father-name") || {}).value || "").trim();
+      var cName = (document.getElementById("trial-college-name").value || "").trim();
+      var feeAmt = Number(document.getElementById("trial-fee-amount").value);
+      var receipt = (document.getElementById("trial-receipt-no").value || "").trim();
+
+      if (!pName) {
+        showToast("Please enter Player Name", "warn");
+        return;
+      }
+      if (!cName) {
+        showToast("Please enter College Name", "warn");
+        return;
+      }
+      if (isNaN(feeAmt) || feeAmt < 0) {
+        showToast("Please enter a valid Trial Fee amount", "warn");
+        return;
+      }
+
+      if (!Array.isArray(feeState.trialParticipants)) feeState.trialParticipants = [];
+      feeState.trialParticipants.push({
+        id: "TRL-" + Date.now(),
+        date: "24/12/2026",
+        playerName: pName,
+        fatherName: fName,
+        collegeName: cName,
+        amount: feeAmt,
+        receiptNo: receipt,
+        enteredAt: new Date().toISOString()
+      });
+
+      persistFeeState().then(function () {
+        renderFeeLedger();
+        showToast("Trial participant added (24 Dec 2026)");
+      });
+    };
+
+    window.updateTrialParticipant = function (idx, field, value) {
+      if (!isScorer()) return;
+      if (!Array.isArray(feeState.trialParticipants) || !feeState.trialParticipants[idx]) return;
+      if (field === "amount") {
+        feeState.trialParticipants[idx].amount = Math.max(0, Number(value) || 0);
+      } else {
+        feeState.trialParticipants[idx][field] = String(value || "").trim();
+      }
+      persistFeeState().then(function () {
+        renderFeeLedger();
+        showToast("Trial participant record updated");
+      });
+    };
+
+    window.removeTrialParticipant = function (idx) {
+      if (!isScorer()) return;
+      if (!Array.isArray(feeState.trialParticipants) || !feeState.trialParticipants[idx]) return;
+      var name = feeState.trialParticipants[idx].playerName || "participant";
+      if (!window.confirm("Remove trial entry for " + name + "?")) return;
+      feeState.trialParticipants.splice(idx, 1);
+      persistFeeState().then(function () {
+        renderFeeLedger();
+        showToast("Trial participant removed");
       });
     };
 
@@ -6606,12 +6748,13 @@
       bracket: "Prints a round-by-round Knockout Bracket Summary from Preliminary Round to the Grand Final.",
       squads: "Prints all 19 participating colleges with their official Playing XI (1–11), Captain (C), Wicket-Keeper (WK), and Substitutes.",
       stats: "Prints Tournament Summary counters, Orange Cap, Purple Cap, Highest Team Totals, and Most Boundaries.",
-      fees: "Prints the confidential Entry Fee & Receipt Ledger with Paid/Pending status and total amount collected.",
+      fees: "Prints a separate, standalone confidential Team Entry Fee & Receipt Ledger (not combined with any other report).",
+      trial_fees: "Prints a separate, standalone Selection Trial Participants & Fee Ledger for 24 Dec 2026 (Player, College, Amount, Receipt No.).",
       single_match: "Prints a BCCI/University-style full batting & bowling scorecard with Umpire & Captain signature lines.",
       venue_duty: "Groups all 18 matches by Venue (SBN, Aravali, SML) and Date with ground coordinator contact numbers.",
       awards: "Prints the Closing Ceremony summary: Champion, Runner-Up, Orange Cap, Purple Cap, and Match-by-Match PoM.",
       selection_trial: "Prints an auto-ranked shortlist of top batters and bowlers for the 24 Dec 2026 University Selection Trial.",
-      complete: "Prints the full master tournament dossier combining Schedule, Bracket, Stats, Awards, and Fee Ledger."
+      complete: "Prints the full tournament report combining Schedule, Bracket, Stats, and Awards. All fee details and ledgers are strictly excluded."
     };
 
     window.onPrintSectionChange = function () {
@@ -6642,12 +6785,13 @@
           { val: "bracket", label: "Tournament Bracket Summary" },
           { val: "squads", label: "All Teams Playing XI Rosters" },
           { val: "stats", label: "Stats & Leaderboard" },
-          { val: "fees", label: "Team Entry & Fee Ledger" },
+          { val: "fees", label: "Team Entry & Fee Ledger (Separate Report)" },
+          { val: "trial_fees", label: "Selection Trial Fee Ledger — 24 Dec (Separate Report)" },
           { val: "single_match", label: "Single Match Official Scorecard (Sign-off Sheet)" },
           { val: "venue_duty", label: "Venue-Wise & Day-Wise Ground Duty Schedule" },
           { val: "awards", label: "Player of the Match & Awards Summary" },
           { val: "selection_trial", label: "University Selection Trial Shortlist (24 Dec)" },
-          { val: "complete", label: "Complete Tournament Report" }
+          { val: "complete", label: "Complete Tournament Report (No Fees)" }
         ];
         var visibleOpts = isAdmin() ? allOptions : allOptions.filter(function (o) { return o.val === "single_match"; });
         sectionSel.innerHTML = visibleOpts.map(function (o) {
@@ -6907,11 +7051,44 @@
         parts.push('<div style="margin-top:26px;display:flex;justify-content:space-between;font-size:11px;font-weight:bold;"><span>Selector 1 Sign: ___________________</span><span>Selector 2 Sign: ___________________</span><span>Convener / Organizing Secy: ___________________</span></div>');
       }
 
+      function addTrialFeesSection() {
+        var trials = Array.isArray(feeState.trialParticipants) ? feeState.trialParticipants : [];
+        var totalAmt = trials.reduce(function (sum, item) { return sum + (Number(item.amount) || 0); }, 0);
+        parts.push('<h2 style="font-size:15px;color:#0b1933;margin:14px 0 4px;">Selection Trial Participants &amp; Fee Ledger (24 Dec 2026)</h2>');
+        parts.push('<p style="font-size:11px;color:#475569;margin:0 0 10px;">Total Participants: <strong>' + trials.length + '</strong> &nbsp;|&nbsp; Total Trial Fees Collected: <strong>₹' + totalAmt.toLocaleString("en-IN") + '</strong></p>');
+        parts.push('<table style="width:100%;border-collapse:collapse;font-size:11px;"><thead><tr style="background:#f1f5f9;">' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;">#</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">Player Name</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">Father\'s Name</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">College Name</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:right;">Trial Fee (₹)</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">Receipt No.</th>' +
+          '<th style="padding:6px;border:1px solid #cbd5e1;text-align:left;">Date</th>' +
+          '</tr></thead><tbody>');
+        if (trials.length) {
+          trials.forEach(function (tr, i) {
+            parts.push('<tr>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;text-align:center;">' + (i + 1) + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;font-weight:bold;">' + escapeHtml(tr.playerName) + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;">' + escapeHtml(tr.fatherName || "—") + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;">' + escapeHtml(tr.collegeName) + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;text-align:right;font-weight:bold;">₹' + (Number(tr.amount) || 0).toLocaleString("en-IN") + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;">' + escapeHtml(tr.receiptNo || "—") + '</td>' +
+              '<td style="padding:6px;border:1px solid #cbd5e1;">24 Dec 2026</td>' +
+              '</tr>');
+          });
+        } else {
+          parts.push('<tr><td colspan="7" style="padding:12px;border:1px solid #cbd5e1;text-align:center;color:#64748b;">No trial participant fee entries recorded yet.</td></tr>');
+        }
+        parts.push('</tbody></table>');
+      }
+
       if (section === "schedule") addScheduleSection();
       else if (section === "bracket") addBracketSection();
       else if (section === "squads") addSquadsSection();
       else if (section === "stats") addStatsSection();
       else if (section === "fees") addFeesSection();
+      else if (section === "trial_fees") addTrialFeesSection();
       else if (section === "venue_duty") addVenueDutySection();
       else if (section === "awards") addAwardsSection();
       else if (section === "selection_trial") addSelectionTrialSection();
@@ -6924,7 +7101,6 @@
         addBracketSection();
         addStatsSection();
         addAwardsSection();
-        addFeesSection();
       }
 
       parts.push('</div>');
