@@ -184,6 +184,9 @@
             </button>
 
             <!-- Admin Exclusive (Hidden for Data Entry & Public) -->
+            <button type="button" onclick="window.openPublicViewModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+              👁️ Public View
+            </button>
             <button type="button" onclick="window.openBackupModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
               💾 Backup &amp; Restore
             </button>
@@ -578,6 +581,23 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MODAL 9: ADMIN PUBLIC VIEW VISIBILITY CONTROLS                        -->
+  <!-- ===================================================================== -->
+  <div id="public-view-modal" class="hidden fixed inset-0 z-[76] bg-navy-950/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-2xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-navy-950 via-indigo-950 to-navy-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-300">Admin Exclusive Setting</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">👁️ Public View Visibility Controls</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">Choose which tabs and sub-tabs are visible to Public View-Only visitors. Admin &amp; Scorers always retain full view.</p>
+        </div>
+        <button type="button" onclick="window.closePublicViewModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="public-view-modal-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- COMPLETE SELF-CONTAINED APPLICATION ENGINE                            -->
   <!-- ===================================================================== -->
   <script>
@@ -902,6 +922,86 @@
       };
     }
 
+    function createDefaultPublicVisibility() {
+      return {
+        tabs: {
+          live: true,
+          bracket: true,
+          schedule: true,
+          squads: true,
+          stats: true
+        },
+        liveSubTabs: {
+          live: true,
+          scorecard: true,
+          overs: true,
+          xi: true
+        },
+        statsCards: {
+          summary: true,
+          orangeCap: true,
+          purpleCap: true,
+          teamTotals: true,
+          boundaries: true
+        }
+      };
+    }
+
+    function normalizePublicVisibility(raw) {
+      var def = createDefaultPublicVisibility();
+      if (!raw || typeof raw !== "object") return def;
+      ["tabs", "liveSubTabs", "statsCards"].forEach(function (grp) {
+        if (raw[grp] && typeof raw[grp] === "object") {
+          Object.keys(def[grp]).forEach(function (k) {
+            if (typeof raw[grp][k] === "boolean") def[grp][k] = raw[grp][k];
+          });
+        }
+      });
+      return def;
+    }
+
+    function getPublicVisibility() {
+      if (!publicState.publicVisibility) publicState.publicVisibility = createDefaultPublicVisibility();
+      return publicState.publicVisibility;
+    }
+
+    function isTabAllowedForCurrentRole(tab) {
+      if (isScorer()) return true;
+      if (tab === "fees") return false;
+      var vis = getPublicVisibility();
+      return vis.tabs[tab] !== false;
+    }
+
+    function getFirstAllowedPublicTab() {
+      var order = ["live", "bracket", "schedule", "squads", "stats"];
+      var vis = getPublicVisibility();
+      for (var i = 0; i < order.length; i++) {
+        if (vis.tabs[order[i]] !== false) return order[i];
+      }
+      return null;
+    }
+
+    function isLiveSubTabAllowedForCurrentRole(subKey) {
+      if (isScorer()) return true;
+      var vis = getPublicVisibility();
+      return vis.liveSubTabs[subKey] !== false;
+    }
+
+    function getFirstAllowedLiveSubTab() {
+      var order = ["live", "scorecard", "overs", "xi"];
+      var vis = getPublicVisibility();
+      for (var i = 0; i < order.length; i++) {
+        if (vis.liveSubTabs[order[i]] !== false) return order[i];
+      }
+      return null;
+    }
+
+    function isStatsCardAllowedForCurrentRole(cardKey) {
+      if (isScorer()) return true;
+      var vis = getPublicVisibility();
+      return vis.statsCards[cardKey] !== false;
+    }
+
     function createDefaultPublicState() {
       var matches = {};
       for (var i = 0; i < MATCH_DEFINITIONS.length; i++) {
@@ -911,7 +1011,7 @@
       for (var j = 0; j < TEAMS.length; j++) {
         squads[TEAMS[j].id] = createDefaultSquad();
       }
-      return { teams: TEAMS, matches: matches, squads: squads, fixtureOverrides: {}, updatedAt: new Date().toISOString() };
+      return { teams: TEAMS, matches: matches, squads: squads, fixtureOverrides: {}, publicVisibility: createDefaultPublicVisibility(), updatedAt: new Date().toISOString() };
     }
 
     function normalizeInnings(raw, defaultBat, defaultBowl) {
@@ -996,6 +1096,7 @@
         state.squads[tid] = (Array.isArray(rawSquads[tid]) && rawSquads[tid].length) ? rawSquads[tid] : createDefaultSquad();
       }
       state.fixtureOverrides = (raw.fixtureOverrides && typeof raw.fixtureOverrides === "object") ? raw.fixtureOverrides : {};
+      state.publicVisibility = normalizePublicVisibility(raw.publicVisibility);
       return state;
     }
 
@@ -1160,6 +1261,19 @@
         showToast("Fee Ledger is restricted to Authorized Organizers", "warn");
         return;
       }
+      if (!isTabAllowedForCurrentRole(tab)) {
+        var fallback = getFirstAllowedPublicTab();
+        if (fallback) {
+          tab = fallback;
+        } else {
+          activeMainTab = tab;
+          ["live", "bracket", "schedule", "squads", "stats", "fees"].forEach(function (t) {
+            var ve = document.getElementById("view-" + t);
+            if (ve) ve.classList.add("hidden");
+          });
+          return;
+        }
+      }
       activeMainTab = tab;
       var tabs = ["live", "bracket", "schedule", "squads", "stats", "fees"];
       for (var i = 0; i < tabs.length; i++) {
@@ -1231,8 +1345,19 @@
       if (activeModalMatchId && publicState.matches[activeModalMatchId] && !canEditMatch(publicState.matches[activeModalMatchId])) {
         if (window.closeMatchModal) window.closeMatchModal();
       }
-      if (!isScorer() && activeMainTab === "fees") {
-        window.switchTab("live");
+      var vis = getPublicVisibility();
+      ["live", "bracket", "schedule", "squads", "stats"].forEach(function (t) {
+        var btnEl = document.getElementById("tab-" + t);
+        if (!btnEl) return;
+        if (isScorer() || vis.tabs[t] !== false) btnEl.classList.remove("hidden");
+        else btnEl.classList.add("hidden");
+      });
+
+      if (!isScorer() && !isTabAllowedForCurrentRole(activeMainTab)) {
+        var firstTab = getFirstAllowedPublicTab();
+        window.switchTab(firstTab || "live");
+      } else if (!isScorer() && activeMainTab === "fees") {
+        window.switchTab(getFirstAllowedPublicTab() || "live");
       } else {
         window.switchTab(activeMainTab);
       }
@@ -1765,6 +1890,10 @@
     };
 
     window.setHeroSubTab = function (sub) {
+      if (!isLiveSubTabAllowedForCurrentRole(sub)) {
+        var fb = getFirstAllowedLiveSubTab();
+        if (fb) sub = fb;
+      }
       heroSubTab = sub;
       renderLiveCenter();
     };
@@ -1960,6 +2089,9 @@
         '</div>'
       ) : "";
 
+      if (!isLiveSubTabAllowedForCurrentRole(heroSubTab)) {
+        heroSubTab = getFirstAllowedLiveSubTab() || "live";
+      }
       var subTabContent = "";
       if (heroSubTab === "live") {
         var log2 = (inn2.ballLog || []).slice().reverse();
@@ -2107,14 +2239,20 @@
           dashboardResultBannerHtml +
           creaseHtml +
           recentHtml +
-          '<div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap gap-1.5">' +
-            ['live', 'scorecard', 'overs', 'xi'].map(function (stKey) {
-              var labels = { live: "💬 Live & Commentary", scorecard: "📋 Full Scorecard", overs: "📈 Over-by-Over & Worm", xi: "👥 Playing XI" };
-              return '<button type="button" onclick="window.setHeroSubTab(\'' + stKey + '\')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ' +
-                (heroSubTab === stKey ? 'bg-navy-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-200') + '">' + labels[stKey] + '</button>';
-            }).join("") +
-          '</div>' +
-          '<div>' + subTabContent + '</div>' +
+          (function () {
+            var allowedSubKeys = ['live', 'scorecard', 'overs', 'xi'].filter(isLiveSubTabAllowedForCurrentRole);
+            if (!allowedSubKeys.length) {
+              return '<div class="p-4 text-center text-xs text-slate-500 font-semibold">Match details are currently hidden by the Tournament Admin.</div>';
+            }
+            var labels = { live: "💬 Live & Commentary", scorecard: "📋 Full Scorecard", overs: "📈 Over-by-Over & Worm", xi: "👥 Playing XI" };
+            return '<div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap gap-1.5">' +
+              allowedSubKeys.map(function (stKey) {
+                return '<button type="button" onclick="window.setHeroSubTab(\'' + stKey + '\')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ' +
+                  (heroSubTab === stKey ? 'bg-navy-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-200') + '">' + labels[stKey] + '</button>';
+              }).join("") +
+            '</div>' +
+            '<div>' + subTabContent + '</div>';
+          })() +
         '</div>';
 
       if (isMatchComplete && !shownResultPopups[def.id] && !activeModalMatchId && !outcomeModalState) {
@@ -2872,9 +3010,16 @@
         return (b.sixes + b.fours) - (a.sixes + a.fours) || b.sixes - a.sixes;
       });
 
-      dash.innerHTML =
-        // 1. TOP 4 SUMMARY CARDS
-        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
+      var showSummary = isStatsCardAllowedForCurrentRole("summary");
+      var showOrange = isStatsCardAllowedForCurrentRole("orangeCap");
+      var showPurple = isStatsCardAllowedForCurrentRole("purpleCap");
+      var showTotals = isStatsCardAllowedForCurrentRole("teamTotals");
+      var showBoundaries = isStatsCardAllowedForCurrentRole("boundaries");
+
+      var statsParts = [];
+      if (showSummary) {
+        statsParts.push(
+          '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
           '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">' +
             '<div class="text-[11px] font-black uppercase tracking-wider text-slate-500">Matches Played</div>' +
             '<div class="text-2xl sm:text-3xl font-black text-navy-900 mt-1">' + matchesPlayed + '</div>' +
@@ -2891,12 +3036,13 @@
             '<div class="text-[11px] font-black uppercase tracking-wider text-purple-700">Total Wickets</div>' +
             '<div class="text-2xl sm:text-3xl font-black text-purple-700 mt-1">' + totalWickets + '</div>' +
           '</div>' +
-        '</div>' +
+        '</div>'
+        );
+      }
 
-        // 2. 2x2 LEADERBOARD GRID
-        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
-
-          // Card 1: Top Run Scorers (Orange Cap)
+      var leaderboardCards = [];
+      if (showOrange) {
+        leaderboardCards.push(
           '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
             '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Top Run Scorers (Orange Cap)</h3>' +
             (lb.topBat.length ? (
@@ -2909,9 +3055,11 @@
                 '</tbody>' +
               '</table></div>'
             ) : '<p class="text-xs text-slate-400 italic py-2">Enter match scorecards to populate Orange Cap.</p>') +
-          '</div>' +
-
-          // Card 2: Top Wicket Takers (Purple Cap)
+          '</div>'
+        );
+      }
+      if (showPurple) {
+        leaderboardCards.push(
           '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
             '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Top Wicket Takers (Purple Cap)</h3>' +
             (lb.topBowl.length ? (
@@ -2924,9 +3072,11 @@
                 '</tbody>' +
               '</table></div>'
             ) : '<p class="text-xs text-slate-400 italic py-2">Enter bowling figures to populate Purple Cap.</p>') +
-          '</div>' +
-
-          // Card 3: Highest Team Totals
+          '</div>'
+        );
+      }
+      if (showTotals) {
+        leaderboardCards.push(
           '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
             '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Highest Team Totals</h3>' +
             (teamTotals.length ? (
@@ -2939,9 +3089,11 @@
                 '</tbody>' +
               '</table></div>'
             ) : '<p class="text-xs text-slate-400 italic py-2">No team totals recorded yet.</p>') +
-          '</div>' +
-
-          // Card 4: Most Boundaries (6s & 4s)
+          '</div>'
+        );
+      }
+      if (showBoundaries) {
+        leaderboardCards.push(
           '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">' +
             '<h3 class="text-sm sm:text-base font-black text-navy-900 mb-3">Most Boundaries (6s &amp; 4s)</h3>' +
             (topBoundaries.length ? (
@@ -2954,9 +3106,16 @@
                 '</tbody>' +
               '</table></div>'
             ) : '<p class="text-xs text-slate-400 italic py-2">No boundaries recorded yet.</p>') +
-          '</div>' +
+          '</div>'
+        );
+      }
 
-        '</div>';
+      if (leaderboardCards.length) {
+        statsParts.push('<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' + leaderboardCards.join("") + '</div>');
+      }
+      dash.innerHTML = statsParts.length
+        ? statsParts.join("")
+        : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-bold text-slate-500">All Stats &amp; Leaderboard sections are currently hidden for Public View by the Admin.</div>';
     }
 
     var MATCH_FEE_RATE = 1000;
@@ -7297,6 +7456,99 @@
       if (list.length > 5) list.length = 5;
       safeStorageSet(LOCAL_SNAPS_KEY, JSON.stringify(list));
     }
+
+    window.openPublicViewModal = function () {
+      if (!isAdmin()) {
+        showToast("Only the Main Admin can configure Public View visibility.", "error");
+        return;
+      }
+      var body = document.getElementById("public-view-modal-body");
+      var modal = document.getElementById("public-view-modal");
+      if (!body || !modal) return;
+      var vis = getPublicVisibility();
+
+      function mkCheck(grp, key, label, desc) {
+        var checked = vis[grp][key] !== false;
+        return '<label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer">' +
+          '<input type="checkbox" class="pv-toggle mt-0.5 w-4 h-4 accent-indigo-600 cursor-pointer" data-grp="' + grp + '" data-key="' + key + '"' + (checked ? ' checked' : '') + ' />' +
+          '<div><div class="font-extrabold text-navy-900">' + escapeHtml(label) + '</div>' +
+          (desc ? '<div class="text-[11px] text-slate-500">' + escapeHtml(desc) + '</div>' : '') + '</div>' +
+        '</label>';
+      }
+
+      body.innerHTML =
+        '<div class="space-y-2.5">' +
+          '<div class="font-black uppercase tracking-wider text-navy-900">1. Primary Navigation Tabs (Public View)</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            mkCheck("tabs", "live", "🔴 Live Match Center", "Main match strip, hero card & sidebar") +
+            mkCheck("tabs", "bracket", "🏆 Knockout Bracket", "19-team Pool A & B bracket") +
+            mkCheck("tabs", "schedule", "📅 Schedule & Results", "18-match fixture list & filters") +
+            mkCheck("tabs", "squads", "👥 Teams & Playing XI", "Team rosters & playing XI viewer") +
+            mkCheck("tabs", "stats", "📊 Stats & Leaderboards", "Tournament summary & leaderboards") +
+          '</div>' +
+          '<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-semibold">Note: <strong>Fee &amp; Walkover Ledger</strong> is always hidden from Public View.</div>' +
+        '</div>' +
+        '<div class="space-y-2.5 pt-2 border-t border-slate-200">' +
+          '<div class="font-black uppercase tracking-wider text-navy-900">2. Live Match Center Sub-Tabs</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            mkCheck("liveSubTabs", "live", "💬 Live & Commentary", "Ball-by-ball commentary feed") +
+            mkCheck("liveSubTabs", "scorecard", "📋 Full Scorecard", "Batting, bowling, extras & FoW") +
+            mkCheck("liveSubTabs", "overs", "📈 Over-by-Over & Worm", "Run worm chart & over breakdown") +
+            mkCheck("liveSubTabs", "xi", "👥 Playing XI", "Match playing XI tab inside hero card") +
+          '</div>' +
+        '</div>' +
+        '<div class="space-y-2.5 pt-2 border-t border-slate-200">' +
+          '<div class="font-black uppercase tracking-wider text-navy-900">3. Stats &amp; Leaderboards Sections</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            mkCheck("statsCards", "summary", "📌 Top Summary Cards", "Matches Played, Walkovers, Runs & Wickets") +
+            mkCheck("statsCards", "orangeCap", "🧢 Top Run Scorers (Orange Cap)", "Top 10 batters leaderboard") +
+            mkCheck("statsCards", "purpleCap", "💜 Top Wicket Takers (Purple Cap)", "Top 10 bowlers leaderboard") +
+            mkCheck("statsCards", "teamTotals", "🏏 Highest Team Totals", "Top team innings scores") +
+            mkCheck("statsCards", "boundaries", "💥 Most Boundaries (6s & 4s)", "Top boundary hitters") +
+          '</div>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">' +
+          '<div class="flex gap-2">' +
+            '<button type="button" onclick="window.setAllPublicViewChecks(true)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-navy-900 font-bold cursor-pointer">Show All</button>' +
+            '<button type="button" onclick="window.setAllPublicViewChecks(false)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Hide All</button>' +
+          '</div>' +
+          '<div class="flex gap-2">' +
+            '<button type="button" onclick="window.closePublicViewModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Cancel</button>' +
+            '<button type="button" onclick="window.savePublicViewSettings()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">💾 Save &amp; Sync Public View</button>' +
+          '</div>' +
+        '</div>';
+
+      modal.classList.remove("hidden");
+    };
+
+    window.closePublicViewModal = function () {
+      var modal = document.getElementById("public-view-modal");
+      if (modal) modal.classList.add("hidden");
+    };
+
+    window.setAllPublicViewChecks = function (flag) {
+      document.querySelectorAll(".pv-toggle").forEach(function (cb) {
+        cb.checked = Boolean(flag);
+      });
+    };
+
+    window.savePublicViewSettings = function () {
+      if (!isAdmin()) return;
+      var next = createDefaultPublicVisibility();
+      document.querySelectorAll(".pv-toggle").forEach(function (cb) {
+        var grp = cb.getAttribute("data-grp");
+        var key = cb.getAttribute("data-key");
+        if (next[grp] && Object.prototype.hasOwnProperty.call(next[grp], key)) {
+          next[grp][key] = Boolean(cb.checked);
+        }
+      });
+      publicState.publicVisibility = next;
+      persistPublicState().then(function () {
+        window.closePublicViewModal();
+        applyRoleUI();
+        showToast("Public View visibility settings saved & synced!");
+      });
+    };
 
     window.openBackupModal = function () {
       if (!isAdmin()) {
