@@ -915,6 +915,7 @@
         innings1: createEmptyInnings("A", "B"),
         innings2: createEmptyInnings("B", "A"),
         superOvers: [],
+        playingXI: { A: [], B: [], lockedAt: null },
         manualHistory: [],
         isFinalLocked: false,
         lastAutoResultNote: "",
@@ -1086,6 +1087,12 @@
         m.superOvers = Array.isArray(rawMatches[d.id] && rawMatches[d.id].superOvers)
           ? rawMatches[d.id].superOvers.map(function (so, idx) { return normalizeSuperOver(so, idx); })
           : [];
+        var rawPXI = (rawMatches[d.id] && rawMatches[d.id].playingXI && typeof rawMatches[d.id].playingXI === "object") ? rawMatches[d.id].playingXI : {};
+        m.playingXI = {
+          A: Array.isArray(rawPXI.A) ? rawPXI.A.slice(0, 11) : [],
+          B: Array.isArray(rawPXI.B) ? rawPXI.B.slice(0, 11) : [],
+          lockedAt: rawPXI.lockedAt || null
+        };
         m.manualHistory = Array.isArray(m.manualHistory) ? m.manualHistory : [];
         state.matches[d.id] = m;
       }
@@ -1181,6 +1188,54 @@
         tbdA: a.isTbd, tbdB: b.isTbd
       };
     }
+
+    function getMatchPlayingXI(matchId, side) {
+      var st = publicState.matches[matchId];
+      var teams = resolveMatchTeams(matchId);
+      var teamObj = side === "A" ? teams.teamA : teams.teamB;
+      if (st && st.playingXI && Array.isArray(st.playingXI[side]) && st.playingXI[side].length > 0) {
+        return st.playingXI[side].slice(0, 11);
+      }
+      if (teamObj && publicState.squads[teamObj.id]) {
+        return publicState.squads[teamObj.id].slice(0, 11);
+      }
+      return [];
+    }
+
+    function ensureMatchPlayingXISnapshot(matchId, forceRefresh) {
+      var st = publicState.matches[matchId];
+      if (!st) return;
+      if (!st.playingXI || typeof st.playingXI !== "object") {
+        st.playingXI = { A: [], B: [], lockedAt: null };
+      }
+      var teams = resolveMatchTeams(matchId);
+      var changed = false;
+      if (teams.teamA && (forceRefresh || !Array.isArray(st.playingXI.A) || !st.playingXI.A.length)) {
+        st.playingXI.A = (publicState.squads[teams.teamA.id] || createDefaultSquad()).slice(0, 11);
+        changed = true;
+      }
+      if (teams.teamB && (forceRefresh || !Array.isArray(st.playingXI.B) || !st.playingXI.B.length)) {
+        st.playingXI.B = (publicState.squads[teams.teamB.id] || createDefaultSquad()).slice(0, 11);
+        changed = true;
+      }
+      if (changed || forceRefresh) {
+        st.playingXI.lockedAt = new Date().toISOString();
+      }
+    }
+
+    window.refreshMatchPlayingXIFromSquads = function () {
+      if (!activeModalMatchId) return;
+      if (!isAdmin()) {
+        showToast("Only Admin can refresh a match's frozen Playing XI snapshot.", "error");
+        return;
+      }
+      ensureMatchPlayingXISnapshot(activeModalMatchId, true);
+      persistPublicState().then(function () {
+        renderAll();
+        renderMatchModal();
+        showToast("Match Playing XI snapshot refreshed from current Team Squads!");
+      });
+    };
 
     function getSuperOverScoreBadgeText(so, teams) {
       if (!so) return "";
@@ -2195,9 +2250,12 @@
       } else if (heroSubTab === "overs") {
         subTabContent = renderOverByOverAndWormHTML(inn1, inn2, teams);
       } else if (heroSubTab === "xi") {
-        var sqA = teams.teamA ? (publicState.squads[teams.teamA.id] || []).slice(0, 11) : [];
-        var sqB = teams.teamB ? (publicState.squads[teams.teamB.id] || []).slice(0, 11) : [];
-        subTabContent = '<div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">' +
+        var sqA = getMatchPlayingXI(def.id, "A");
+        var sqB = getMatchPlayingXI(def.id, "B");
+        var xiLockedNote = (st.playingXI && st.playingXI.lockedAt)
+          ? '<div class="px-4 pt-3 text-[11px] font-bold text-emerald-700">📸 Frozen Playing XI Snapshot for Match ' + def.num + ' (locked ' + new Date(st.playingXI.lockedAt).toLocaleString() + ')</div>'
+          : '<div class="px-4 pt-3 text-[11px] font-semibold text-slate-500">Live preview from Team Squads (auto-snapshots when toss, manual save, or first ball is recorded).</div>';
+        subTabContent = xiLockedNote + '<div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">' +
           '<div class="rounded-xl border border-slate-200 p-3.5">' +
             '<h4 class="font-black text-navy-900 mb-2">' + escapeHtml(teams.labelA) + ' — Playing XI</h4>' +
             (sqA.length ? '<ol class="list-decimal list-inside space-y-1 text-slate-700">' + sqA.map(function (p) { return '<li>' + escapeHtml(p) + '</li>'; }).join("") + '</ol>' : '<p class="text-slate-500 italic">Awaiting feeder match winner</p>') +
@@ -3575,6 +3633,9 @@
             hist.map(function (h, i) { return '<option value="' + i + '">#' + (i + 1) + ' — ' + escapeHtml(h.time) + ' (' + escapeHtml(h.label) + ')</option>'; }).reverse().join("") +
           '</select>'
         ) : '<span class="text-[11px] text-slate-400 font-semibold">Up to 20 manual revision checkpoints kept automatically</span>';
+        if (isAdmin()) {
+          undoBar.innerHTML += ' <button type="button" onclick="window.refreshMatchPlayingXIFromSquads()" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-extrabold cursor-pointer" title="Overwrite this match frozen Playing XI snapshot from current Team Squads">↻ Refresh XI</button>';
+        }
 
         body.innerHTML = buildManualScorecardEditorHTML(def, st, teams);
       } else if (modalScoringMode === "superover") {
@@ -3626,8 +3687,10 @@
         var inn = innIdx === 1 ? st.innings1 : st.innings2;
         var batTeam = inn.batSide === "A" ? teams.teamA : teams.teamB;
         var bowlTeam = inn.bowlSide === "A" ? teams.teamA : teams.teamB;
-        var batSquad = batTeam ? (publicState.squads[batTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
-        var bowlSquad = bowlTeam ? (publicState.squads[bowlTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
+        var batSquad = getMatchPlayingXI(def.id, inn.batSide);
+        if (!batSquad.length) batSquad = createDefaultSquad().slice(0, 11);
+        var bowlSquad = getMatchPlayingXI(def.id, inn.bowlSide);
+        if (!bowlSquad.length) bowlSquad = createDefaultSquad().slice(0, 11);
 
         var batRows = (inn.batting || []).map(function (b, rIdx) {
           return '<tr class="border-b border-slate-100">' +
@@ -3936,6 +3999,7 @@
         return;
       }
       readManualDOMIntoState(st);
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
 
       if (st.tossWinner && teams.teamA && teams.teamB) {
         var winnerIsA = Number(st.tossWinner) === teams.teamA.id;
@@ -4295,6 +4359,7 @@
 
       pushManualRevision(st, wasLocked ? "Admin Post-Match Edit" : "Saved Manual Scorecard");
       readManualDOMIntoState(st);
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
 
       // Keep manual scorecard edits in sync with live ballLog via persistent deltas
       captureManualDeltasAgainstBallLog(st.innings1);
@@ -4405,8 +4470,10 @@
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
       var batTeam = inn.batSide === "A" ? teams.teamA : teams.teamB;
       var bowlTeam = inn.bowlSide === "A" ? teams.teamA : teams.teamB;
-      var batSquad = batTeam ? (publicState.squads[batTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
-      var bowlSquad = bowlTeam ? (publicState.squads[bowlTeam.id] || createDefaultSquad()).slice(0, 11) : createDefaultSquad().slice(0, 11);
+      var batSquad = getMatchPlayingXI(def.id, inn.batSide);
+      if (!batSquad.length) batSquad = createDefaultSquad().slice(0, 11);
+      var bowlSquad = getMatchPlayingXI(def.id, inn.bowlSide);
+      if (!bowlSquad.length) bowlSquad = createDefaultSquad().slice(0, 11);
 
       if (!inn.striker) inn.striker = batSquad[0] || "Batter 1";
       if (!inn.nonStriker) inn.nonStriker = batSquad[1] || "Batter 2";
@@ -5405,6 +5472,7 @@
       var teams = resolveMatchTeams(activeModalMatchId);
       st.tossWinner = document.getElementById("live-toss-winner").value;
       st.tossDecision = document.getElementById("live-toss-dec").value;
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
 
       if (st.tossWinner && teams.teamA && teams.teamB) {
         var winnerIsA = Number(st.tossWinner) === teams.teamA.id;
@@ -5693,6 +5761,7 @@
         return;
       }
       if (st.status === "upcoming") st.status = "live";
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
       var striker = document.getElementById("live-striker").value || inn.striker || "Batter 1";
@@ -5773,6 +5842,7 @@
         return;
       }
       if (st.status === "upcoming") st.status = "live";
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
       var type = (document.getElementById("man-ball-type") || {}).value || "run";
@@ -5856,6 +5926,7 @@
         return;
       }
       if (st.status === "upcoming") st.status = "live";
+      ensureMatchPlayingXISnapshot(activeModalMatchId, false);
       var inn = activeLiveInningsNum === 1 ? st.innings1 : st.innings2;
 
       var striker = document.getElementById("live-striker").value || inn.striker;
