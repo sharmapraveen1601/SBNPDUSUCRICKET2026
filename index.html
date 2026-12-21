@@ -721,6 +721,7 @@
     var modalScoringMode = "manual"; // "manual" (default) | "ball"
     var activeLiveInningsNum = 1;
     var activeManualInningsNum = 1;
+    window.__activeManualInningsNum = 1;
     var activeSuperOverIdx = 0;
     var activeSuperOverInningsNum = 1;
     var bowlerChangePromptActive = false;
@@ -3230,7 +3231,7 @@
       activeModalMatchId = matchId;
       selectedHeroMatchId = matchId;
       modalScoringMode = (stTarget.status === "tied") ? "superover" : "manual";
-      activeManualInningsNum = 1;
+      activeManualInningsNum = 1; window.__activeManualInningsNum = 1;
       activeLiveInningsNum = (isFirstInningsClosed(stTarget) && !isInningsConcluded(stTarget.innings2)) ? 2 : 1;
       activeSuperOverIdx = (stTarget.superOvers && stTarget.superOvers.length) ? stTarget.superOvers.length - 1 : 0;
       activeSuperOverInningsNum = 1;
@@ -3601,14 +3602,14 @@
             '</div>' +
             '<div>' +
               '<label class="block font-bold text-amber-950 mb-1">⏱️ Over Limit</label>' +
-              '<input id="man-maxovers" type="number" min="1" max="200" step="1" value="' + getInningsOverLimit(st.innings1) + '" onchange="window.onManualScoreInput(activeManualInningsNum, false)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold text-navy-900" />' +
+              '<input id="man-maxovers" type="number" min="1" max="200" step="1" value="' + getInningsOverLimit(st.innings1) + '" onchange="window.onManualScoreInput(window.__activeManualInningsNum || 1, false)" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-bold text-navy-900" />' +
             '</div>' +
           '</div>' +
 
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">' +
             '<div>' +
               '<label class="block font-bold text-slate-700 mb-1">Match Status</label>' +
-              '<select id="man-status" onchange="window.onManualScoreInput(activeManualInningsNum, false)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
+              '<select id="man-status" onchange="window.onManualScoreInput(window.__activeManualInningsNum || 1, false)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
                 '<option value="upcoming"' + (st.status === "upcoming" ? ' selected' : '') + '>Upcoming</option>' +
                 '<option value="live"' + (st.status === "live" ? ' selected' : '') + '>Live In Progress</option>' +
                 '<option value="tied"' + (st.status === "tied" ? ' selected' : '') + '>Tied (Super Over Required)</option>' +
@@ -3742,7 +3743,7 @@
         renderMatchModal();
         return;
       }
-      activeManualInningsNum = num;
+      activeManualInningsNum = num; window.__activeManualInningsNum = num;
       renderMatchModal();
     };
 
@@ -3825,7 +3826,7 @@
         return;
       }
       st.innings1.declared = false;
-      activeManualInningsNum = 1;
+      activeManualInningsNum = 1; window.__activeManualInningsNum = 1;
       activeLiveInningsNum = 1;
       persistPublicState().then(function () {
         renderAll();
