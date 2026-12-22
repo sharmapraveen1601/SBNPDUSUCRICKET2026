@@ -4481,10 +4481,10 @@
 
       var wicketPanelHtml = showWicketBox ? (
         '<div class="p-4 rounded-2xl border-2 border-rose-300 bg-rose-50 space-y-3">' +
-          '<div class="flex items-center justify-between"><span class="font-black text-rose-900">☝️ Record Wicket Details</span><button type="button" onclick="window.toggleWicketBox(false)" class="text-xs font-bold text-rose-700 cursor-pointer">Cancel</button></div>' +
+          '<div class="flex items-center justify-between"><span class="font-black text-rose-900">☝️ Record Wicket Details (ICC Run Out Ready)</span><button type="button" onclick="window.toggleWicketBox(false)" class="text-xs font-bold text-rose-700 cursor-pointer">Cancel</button></div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
             '<div><label class="block font-bold text-rose-900 mb-1">Dismissal Type</label>' +
-              '<select id="wkt-kind" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
+              '<select id="wkt-kind" onchange="window.onWicketKindChange()" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
                 '<option value="Bowled">Bowled</option><option value="Caught">Caught</option><option value="LBW">LBW</option><option value="Run Out">Run Out</option><option value="Stumped">Stumped</option><option value="Hit Wicket">Hit Wicket</option><option value="Retired Hurt">Retired Hurt (Not Out)</option><option value="Retired Out">Retired Out (Wicket)</option>' +
               '</select>' +
             '</div>' +
@@ -4498,6 +4498,45 @@
               '<select id="wkt-next-bat" class="w-full px-2.5 py-1.5 rounded-xl border border-rose-300 bg-white font-bold">' +
                 batSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '">' + escapeHtml(p) + '</option>'; }).join("") +
               '</select>' +
+            '</div>' +
+          '</div>' +
+          '<div id="wkt-runout-options" class="hidden p-3 rounded-xl bg-white border border-rose-200 space-y-2.5">' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-rose-800">🏃 Run Out Situation Details</div>' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+              '<div><label class="block text-[10px] font-bold text-slate-700 mb-0.5">Completed Runs</label>' +
+                '<select id="wkt-ro-runs" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-rose-50/40 font-black">' +
+                  '<option value="0">0 (1st run attempt)</option>' +
+                  '<option value="1">1 (Out on 2nd run)</option>' +
+                  '<option value="2">2 (Out on 3rd run)</option>' +
+                  '<option value="3">3 (Out on 4th run)</option>' +
+                  '<option value="4">4 (Overthrow/4 + RO)</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block text-[10px] font-bold text-slate-700 mb-0.5">Who is Out?</label>' +
+                '<select id="wkt-ro-batter" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white font-bold">' +
+                  '<option value="striker">Striker: ' + escapeHtml(inn.striker || "Batter 1") + '</option>' +
+                  '<option value="nonstriker">Non-Striker: ' + escapeHtml(inn.nonStriker || "Batter 2") + '</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block text-[10px] font-bold text-slate-700 mb-0.5">Delivery Type</label>' +
+                '<select id="wkt-ro-extra" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white font-bold">' +
+                  '<option value="">Legal Ball</option>' +
+                  '<option value="wd">Wide Ball (WD)</option>' +
+                  '<option value="nb">No Ball (NB)</option>' +
+                  '<option value="b">Bye (B)</option>' +
+                  '<option value="lb">Leg Bye (LB)</option>' +
+                '</select>' +
+              '</div>' +
+              '<div><label class="block text-[10px] font-bold text-slate-700 mb-0.5">New Batter Takes</label>' +
+                '<select id="wkt-ro-next-end" class="w-full px-2 py-1.5 rounded-lg border border-rose-300 bg-white font-bold">' +
+                  '<option value="striker">Striker End (*)</option>' +
+                  '<option value="nonstriker">Non-Striker End</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-600 leading-snug">' +
+              '<strong>ICC Tip:</strong> Enter only <em>completed</em> runs before the wicket (e.g., out attempting 2nd run = <strong>1</strong> completed run). ' +
+              'On Wide/No Ball, +1 extra penalty is added automatically (illegal ball not counted).' +
             '</div>' +
           '</div>' +
           '<button type="button" onclick="window.confirmWicketEvent()" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer">Confirm Wicket &amp; Bring Next Batter</button>' +
@@ -5638,11 +5677,12 @@
         if (ev.isWicket) {
           var isRetiredHurt = (ev.wicketKind === "Retired Hurt");
           var isNonBowlerWicket = (ev.wicketKind === "Run Out" || ev.wicketKind === "Retired Out" || isRetiredHurt);
-          bat.dismissal = ev.dismissalText || (isRetiredHurt ? "retired hurt" : (ev.wicketKind === "Retired Out" ? "retired out" : ("b " + (ev.bowler || "Bowler"))));
+          var dismissedBat = (ev.outBatter && ev.outBatter !== ev.striker) ? getBat(ev.outBatter) : bat;
+          dismissedBat.dismissal = ev.dismissalText || (isRetiredHurt ? "retired hurt" : (ev.wicketKind === "Retired Out" ? "retired out" : ("b " + (ev.bowler || "Bowler"))));
           if (!isRetiredHurt) {
             wickets += 1;
             if (!isNonBowlerWicket) bowl.wickets += 1;
-            fow.push(runs + "/" + wickets + " (" + bat.name + ", " + ovLabel + " ov)");
+            fow.push(runs + "/" + wickets + " (" + dismissedBat.name + ", " + ovLabel + " ov)");
           }
         }
       });
@@ -5914,6 +5954,15 @@
       });
     };
 
+    window.onWicketKindChange = function () {
+      var kindEl = document.getElementById("wkt-kind");
+      var roBox = document.getElementById("wkt-runout-options");
+      if (roBox && kindEl) {
+        if (kindEl.value === "Run Out") roBox.classList.remove("hidden");
+        else roBox.classList.add("hidden");
+      }
+    };
+
     window.confirmWicketEvent = function () {
       if (!activeModalMatchId) return;
       var st = publicState.matches[activeModalMatchId];
@@ -5936,6 +5985,21 @@
       var fielder = document.getElementById("wkt-fielder").value;
       var nextBat = document.getElementById("wkt-next-bat").value;
 
+      var isRunOut = (kind === "Run Out");
+      var roRuns = isRunOut ? Math.max(0, Number((document.getElementById("wkt-ro-runs") || {}).value) || 0) : 0;
+      var roBatterSide = isRunOut ? ((document.getElementById("wkt-ro-batter") || {}).value || "striker") : "striker";
+      var roExtra = isRunOut ? ((document.getElementById("wkt-ro-extra") || {}).value || "") : "";
+      var roNextEnd = isRunOut ? ((document.getElementById("wkt-ro-next-end") || {}).value || "striker") : "striker";
+
+      var outBatterName = (isRunOut && roBatterSide === "nonstriker") ? nonStriker : striker;
+      var survivingBatter = (isRunOut && roBatterSide === "nonstriker") ? striker : nonStriker;
+
+      var isLegal = (roExtra !== "wd" && roExtra !== "nb");
+      var runsOffBat = (isRunOut && roExtra === "") ? roRuns : 0;
+      var totalRuns = isRunOut
+        ? ((roExtra === "wd" || roExtra === "nb") ? (1 + roRuns) : roRuns)
+        : 0;
+
       var disText = kind === "Caught" && fielder ? ("c " + fielder + " b " + bowler)
         : kind === "Stumped" && fielder ? ("st " + fielder + " b " + bowler)
         : kind === "Run Out" ? ("run out" + (fielder ? " (" + fielder + ")" : ""))
@@ -5944,27 +6008,50 @@
         : kind === "Retired Out" ? "retired out"
         : ("b " + bowler);
 
+      var badge = isRunOut
+        ? (roExtra
+            ? (roExtra.toUpperCase() + (roRuns > 0 ? "+" + roRuns : "") + "+W")
+            : (roRuns > 0 ? (roRuns + "+W") : "W"))
+        : "W";
+
+      var commDetail = isRunOut
+        ? (outBatterName + " RUN OUT!" + (roRuns > 0 ? (" (" + roRuns + " completed run" + (roRuns === 1 ? "" : "s") + ")") : "") + (roExtra ? (" [" + roExtra.toUpperCase() + "]") : "") + " — " + disText)
+        : ("OUT! (" + disText + ")");
+
       inn.ballLog.push({
         striker: striker,
         nonStriker: nonStriker,
         bowler: bowler,
-        isLegal: true,
+        isLegal: isLegal,
         isWicket: true,
         wicketKind: kind,
+        outBatter: outBatterName,
         dismissalText: disText,
-        runsOffBat: 0,
-        totalRuns: 0,
-        extraType: "",
-        badge: "W",
-        commentary: bowler + " to " + striker + ", OUT! (" + disText + ")"
+        runsOffBat: runsOffBat,
+        totalRuns: totalRuns,
+        extraType: roExtra,
+        badge: badge,
+        commentary: bowler + " to " + striker + ", " + commDetail
       });
 
-      inn.freeHit = false;
+      inn.freeHit = (roExtra === "nb");
       recomputeInningsFromBallLog(inn);
-      if (nextBat) inn.striker = nextBat;
+
+      // Place incoming batter & surviving batter at the selected ends
+      if (isRunOut) {
+        if (roNextEnd === "nonstriker") {
+          inn.striker = survivingBatter;
+          inn.nonStriker = nextBat || survivingBatter;
+        } else {
+          inn.striker = nextBat || survivingBatter;
+          inn.nonStriker = survivingBatter;
+        }
+      } else if (nextBat) {
+        inn.striker = nextBat;
+      }
       showWicketBox = false;
 
-      var completedOverWkt = (inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
+      var completedOverWkt = (isLegal && inn.legalBalls > 0 && inn.legalBalls % 6 === 0);
       if (completedOverWkt) {
         var t2 = inn.striker; inn.striker = inn.nonStriker; inn.nonStriker = t2;
       }
@@ -5980,7 +6067,7 @@
         renderAll();
         persistPublicState().then(function () {
           renderMatchModal();
-          if (!switchedToSecondWkt) showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
+          if (!switchedToSecondWkt) showToast((isRunOut ? ("Run Out recorded (" + badge + ")! ") : "Wicket recorded! ") + (nextBat || "New batter") + " at crease.");
         });
       } else {
         var finishedMatchWkt = syncLiveMatchStatusAndResult(st, def, teams, {
@@ -5994,7 +6081,7 @@
         persistPublicState().then(function () {
           if (!finishedMatchWkt || wasAlreadyLocked) {
             renderMatchModal();
-            showToast("Wicket recorded! " + (nextBat || "New batter") + " at crease.");
+            showToast((isRunOut ? ("Run Out recorded (" + badge + ")! ") : "Wicket recorded! ") + (nextBat || "New batter") + " at crease.");
           }
         });
       }
