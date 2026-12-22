@@ -93,6 +93,13 @@
       }
       body:not(.public-protected) .no-print { display: none !important; }
     }
+
+    /* Modern Cricket Portal Graphical Polish (Cricbuzz-inspired) */
+    .cric-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 3px rgba(7,17,36,0.06); }
+    .cric-pill-live { background: linear-gradient(90deg, #dc2626, #e11d48); color: #ffffff; }
+    .cric-hero-grad { background: linear-gradient(125deg, #071124 0%, #0f2347 55%, #16376b 100%); }
+    .nav-tab { transition: all 0.15s ease; }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col public-protected">
@@ -142,57 +149,66 @@
               🏏
             </div>
             <div>
-              <p class="text-[11px] sm:text-xs font-extrabold tracking-widest uppercase text-amber-300">
+              <p id="header-org-subtitle" class="text-[11px] sm:text-xs font-extrabold tracking-widest uppercase text-amber-300">
                 Pandit Deendayal Upadhyaya Shekhawati University, Sikar
               </p>
-              <h1 class="text-lg sm:text-2xl font-black tracking-tight text-white leading-tight">
+              <h1 id="header-tourney-title" class="text-lg sm:text-2xl font-black tracking-tight text-white leading-tight">
                 SBN PG College, Shrimadhopur — Cricket Tournament 2026–27
               </h1>
               <div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-slate-200">
-                <span class="px-2.5 py-0.5 rounded-full bg-white/10 font-semibold">📅 20–24 Dec 2026</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-white/10 font-semibold">🏟️ 3 Venues • 19 Colleges • 18 Matches</span>
+                <span id="header-dates-pill" class="px-2.5 py-0.5 rounded-full bg-white/10 font-semibold">📅 20–24 Dec 2026</span>
+                <span id="header-summary-pill" class="px-2.5 py-0.5 rounded-full bg-white/10 font-semibold">🏟️ 3 Venues • 19 Colleges • 18 Matches</span>
                 <span id="progress-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold">0 / 18 Completed</span>
                 <span id="last-updated-text" class="text-slate-300 text-[11px]"></span>
               </div>
             </div>
           </div>
 
-          <!-- Role, Auth, Print & Backup Toolbar -->
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="connection-badge" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-bold text-amber-200 border border-white/15">
-              ● Local Demo Mode
-            </span>
-
-            <span id="role-badge" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-600 text-xs font-bold flex items-center gap-1.5">
-              <span>🔒</span> <span>Public View-Only</span>
-            </span>
-
-            <!-- Local Demo Role Switcher (Hides automatically once Firebase is configured) -->
-            <div id="demo-role-switcher" class="flex items-center bg-navy-950/80 p-1 rounded-xl border border-white/15 text-[11px] font-bold">
-              <button type="button" onclick="window.setDemoRole('public')" id="demo-btn-public" class="px-2.5 py-1 rounded-lg bg-white text-navy-900 cursor-pointer">Public</button>
-              <button type="button" onclick="window.setDemoRole('entry')" id="demo-btn-entry" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white cursor-pointer">Data Entry</button>
-              <button type="button" onclick="window.setDemoRole('admin')" id="demo-btn-admin" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white cursor-pointer">Admin</button>
+          <!-- Role, Auth, Print & Backup Toolbar (Matched to Reference Header) -->
+          <div class="flex flex-col items-start lg:items-end gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="connection-badge" class="px-3 py-1.5 rounded-xl bg-emerald-950/90 text-[11px] font-bold text-emerald-300 border border-emerald-500/30">
+                ● Live Cloud Sync
+              </span>
+              <span id="role-badge" class="px-3 py-1.5 rounded-xl bg-emerald-950/90 text-emerald-200 border border-emerald-500/35 text-xs font-extrabold flex items-center gap-1.5">
+                <span>👑</span> <span>Admin (Full Access)</span>
+              </span>
+              <button id="auth-btn" type="button" onclick="window.openAuthModal()" class="px-3.5 py-1.5 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                Organizer Login
+              </button>
+              <button type="button" onclick="window.openPrintModal()" class="scorer-only hidden px-3.5 py-1.5 rounded-xl bg-slate-700/80 hover:bg-slate-600 text-white text-xs font-bold border border-white/15 cursor-pointer transition">
+                🖨️ Print / Export
+              </button>
             </div>
-
-            <button id="auth-btn" type="button" onclick="window.openAuthModal()" class="px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
-              Organizer Login
-            </button>
-
-            <!-- Data Entry & Admin -->
-            <button type="button" onclick="window.openPrintModal()" class="scorer-only hidden px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 cursor-pointer transition">
-              🖨️ Print / Export
-            </button>
-
-            <!-- Admin Exclusive (Hidden for Data Entry & Public) -->
-            <button type="button" onclick="window.openPublicViewModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
-              👁️ Public View
-            </button>
-            <button type="button" onclick="window.openBackupModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
-              💾 Backup &amp; Restore
-            </button>
-            <button type="button" onclick="window.openResetModal()" class="admin-only hidden px-3 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer transition">
-              Reset
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="window.openPublicViewModal()" class="admin-only hidden px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                👁️ Public View
+              </button>
+              <button type="button" onclick="window.openBackupModal()" class="admin-only hidden px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                💾 Backup &amp; Restore
+              </button>
+              <button type="button" onclick="window.openResetModal()" class="admin-only hidden px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                Reset
+              </button>
+              <button type="button" onclick="window.openTournamentHubModal()" class="admin-only hidden px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-black shadow-sm cursor-pointer transition">
+                🏆 Tournaments
+              </button>
+              <button type="button" onclick="window.openPosterStudioModal('tournament')" class="admin-only hidden px-3 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                🖼️ Posters
+              </button>
+              <button type="button" onclick="window.openUserRightsModal()" class="admin-only hidden px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                🛡️ Rights
+              </button>
+              <button type="button" onclick="window.openUserAccountModal()" class="admin-only hidden px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm cursor-pointer transition">
+                👤 Users
+              </button>
+              <!-- Local Demo Role Switcher (Hides automatically once Firebase is configured) -->
+              <div id="demo-role-switcher" class="flex items-center bg-navy-950/80 p-0.5 rounded-xl border border-white/15 text-[10px] font-bold">
+                <button type="button" onclick="window.setDemoRole('public')" id="demo-btn-public" class="px-2 py-0.5 rounded-lg text-slate-300 hover:text-white cursor-pointer">Public</button>
+                <button type="button" onclick="window.setDemoRole('entry')" id="demo-btn-entry" class="px-2 py-0.5 rounded-lg text-slate-300 hover:text-white cursor-pointer">Entry</button>
+                <button type="button" onclick="window.setDemoRole('admin')" id="demo-btn-admin" class="px-2 py-0.5 rounded-lg bg-white text-navy-900 cursor-pointer">Admin</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -207,6 +223,7 @@
           <button id="tab-schedule" type="button" data-tab="schedule" onclick="window.switchTab('schedule')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📅 Schedule &amp; Results</button>
           <button id="tab-squads" type="button" data-tab="squads" onclick="window.switchTab('squads')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">👥 Teams &amp; Playing XI</button>
           <button id="tab-stats" type="button" data-tab="stats" onclick="window.switchTab('stats')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">📊 Stats &amp; Leaderboards</button>
+          <button id="tab-fielding" type="button" data-tab="fielding" onclick="window.switchTab('fielding')" class="nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">🧤 Fielding &amp; Drops</button>
           <button id="tab-fees" type="button" data-tab="fees" onclick="window.switchTab('fees')" class="scorer-only hidden nav-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer text-slate-600 hover:text-navy-900">💰 Fee &amp; Walkover Ledger</button>
         </div>
         <div class="text-[11px] font-semibold text-slate-500 hidden xl:block">
@@ -277,9 +294,15 @@
               <h2 class="text-base sm:text-lg font-black text-navy-900">Official 19-Team Knockout Draw (Pool A &amp; Pool B)</h2>
               <p class="text-xs text-slate-500">Winners automatically advance to the next round. Every TBD slot clearly identifies its exact feeder match.</p>
             </div>
-            <div class="flex flex-wrap gap-2 text-xs font-bold">
-              <span class="px-3 py-1.5 rounded-xl bg-orange-50 text-orange-800 border border-orange-200">Pool A • Upper Half (Teams 1–10)</span>
-              <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200">Pool B • Lower Half (Teams 11–19)</span>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span id="bracket-pool-a-pill" class="px-3 py-1.5 rounded-xl bg-orange-50 text-orange-800 border border-orange-200">Pool A • Upper Half (Teams 1–10)</span>
+              <span id="bracket-pool-b-pill" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200">Pool B • Lower Half (Teams 11–19)</span>
+              <button type="button" onclick="window.openTeamEntryModal()" class="admin-only hidden px-3.5 py-1.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold shadow-sm cursor-pointer">
+                ➕ Team Entry &amp; Bracket Editor
+              </button>
+              <button type="button" onclick="window.openPosterStudioModal('bracket')" class="admin-only hidden px-3.5 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-extrabold shadow-sm cursor-pointer">
+                🖼️ Bracket Poster
+              </button>
             </div>
           </div>
           <div id="bracket-board" class="overflow-x-auto custom-scroll pb-3"></div>
@@ -330,8 +353,11 @@
               <button type="button" onclick="window.fillSampleSquad(false)" class="admin-only hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer">
                 Fill Sample XI (This Team)
               </button>
+              <button type="button" onclick="window.openTeamEntryModal()" class="admin-only hidden px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold cursor-pointer">
+                ➕ Add / Edit Teams
+              </button>
               <button type="button" onclick="window.fillSampleSquad(true)" class="admin-only hidden px-3.5 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-extrabold cursor-pointer">
-                Fill Sample XI (All 19 Teams)
+                Fill Sample XI (All Teams)
               </button>
             </div>
           </div>
@@ -347,6 +373,11 @@
       <!-- TAB 6: FEE & WALKOVER LEDGER (SCORER & ADMIN ONLY) -->
       <section id="view-fees" class="hidden space-y-4">
         <div id="fee-ledger-container" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm"></div>
+      </section>
+
+      <!-- TAB 7: MISFIELD & CATCH DROP REPORTS (MATCH-WISE & PLAYER-WISE) -->
+      <section id="view-fielding" class="hidden space-y-5">
+        <div id="fielding-report-container" class="space-y-5"></div>
       </section>
 
     </main>
@@ -430,6 +461,10 @@
         <button type="button" onclick="window.submitFirebaseLogin()" class="w-full py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-extrabold cursor-pointer">
           Sign In to Portal
         </button>
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <button type="button" onclick="window.requestUserPasswordReset()" class="text-saffron-600 hover:underline font-bold cursor-pointer">🔑 Reset Password (Email / Admin)</button>
+          <span id="reset-status-msg" class="text-emerald-700 font-semibold"></span>
+        </div>
       </div>
     </div>
   </div>
@@ -594,6 +629,94 @@
         <button type="button" onclick="window.closePublicViewModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
       </div>
       <div id="public-view-modal-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 10: ADMIN TEAM ENTRY & KNOCKOUT BRACKET EDITOR                  -->
+  <!-- ===================================================================== -->
+  <div id="team-entry-modal" class="hidden fixed inset-0 z-[78] bg-navy-950/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-4xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-navy-950 to-navy-800 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-300">Admin Exclusive Tool</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">➕ Team Entry &amp; Knockout Bracket Editor</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">Add, edit, or remove teams, change pools (Pool A / Pool B), and auto-generate a knockout bracket for any tournament.</p>
+        </div>
+        <button type="button" onclick="window.closeTeamEntryModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="team-entry-modal-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 11: MULTI-TOURNAMENT HUB & ADMIN SECURITY CENTER                -->
+  <!-- ===================================================================== -->
+  <div id="tournament-hub-modal" class="hidden fixed inset-0 z-[79] bg-navy-950/75 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-4xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-amber-600 via-orange-600 to-navy-950 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-100">Multi-Tournament Engine &amp; Security</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">🏆 Manage Tournaments, Admins &amp; Full Backups</h3>
+          <p class="text-[11px] text-amber-50 mt-0.5">Run multiple independent tournaments (different names, types, sports/formats, dates &amp; admins) on this single web page with full per-tournament JSON backup &amp; restore.</p>
+        </div>
+        <button type="button" onclick="window.closeTournamentHubModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="tournament-hub-modal-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 12: TOURNAMENT & KNOCKOUT BRACKET POSTER STUDIO                -->
+  <!-- ===================================================================== -->
+  <div id="poster-studio-modal" class="hidden fixed inset-0 z-[80] bg-navy-950/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-5xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-fuchsia-900 via-navy-900 to-navy-950 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-amber-300">Admin Poster Generator</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">🖼️ Tournament &amp; Knockout Bracket Poster Studio</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">Create print-ready Tournament Posters and Knockout Bracket Posters with custom grounds/venues, contacts, and download PNG/HTML.</p>
+        </div>
+        <button type="button" onclick="window.closePosterStudioModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="poster-studio-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 13: GRANULAR USER RIGHTS & GROUND/VENUE MANAGER                 -->
+  <!-- ===================================================================== -->
+  <div id="user-rights-modal" class="hidden fixed inset-0 z-[81] bg-navy-950/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-4xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-cyan-900 via-navy-900 to-navy-950 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-cyan-200">Main Admin Security Control</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">🛡️ Granular User Rights &amp; Ground/Venue Profiles</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">Choose every permission per user (Live Scoring, Manual Scorecard, Super Over, Run Out Edit, Playing XI, Fees, Print, Fixture Edit, Backup, Reset) and manage grounds/venues.</p>
+        </div>
+        <button type="button" onclick="window.closeUserRightsModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="user-rights-modal-body" class="p-5 space-y-5 text-xs"></div>
+    </div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 14: ADMIN USER / PASSWORD MANAGER & MATCH-LEVEL ACCESS CONTROL  -->
+  <!-- ===================================================================== -->
+  <div id="user-account-modal" class="hidden fixed inset-0 z-[82] bg-navy-950/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-4xl mx-auto shadow-2xl border border-slate-200 overflow-hidden my-6">
+      <div class="bg-gradient-to-r from-navy-950 via-slate-900 to-emerald-950 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-black uppercase tracking-wider text-emerald-300">Admin Identity &amp; Access Control</span>
+          <h3 class="text-base sm:text-lg font-black mt-0.5">👤 Create Users, Passwords, Reset &amp; Match/Ground Access</h3>
+          <p class="text-[11px] text-slate-300 mt-0.5">Provision scorer accounts, reset passwords, and scope access to specific grounds (SBN / ARAVALI / SML) or individual matches (e.g. M1, M4, M18).</p>
+        </div>
+        <button type="button" onclick="window.closeUserAccountModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="user-account-modal-body" class="p-5 space-y-5 text-xs"></div>
     </div>
   </div>
 
@@ -1330,7 +1453,7 @@
         }
       }
       activeMainTab = tab;
-      var tabs = ["live", "bracket", "schedule", "squads", "stats", "fees"];
+      var tabs = ["live", "bracket", "schedule", "squads", "stats", "fees", "fielding"];
       for (var i = 0; i < tabs.length; i++) {
         var t = tabs[i];
         var viewEl = document.getElementById("view-" + t);
@@ -1828,6 +1951,7 @@
         else if (activeMainTab === "squads") window.renderSquadsView();
         else if (activeMainTab === "stats") renderStatsView();
         else if (activeMainTab === "fees") renderFeeLedger();
+        else if (activeMainTab === "fielding") window.renderFieldingReports();
       } catch (err) {
         console.error("Render error:", err);
       }
@@ -4747,6 +4871,8 @@
               '<button type="button" onclick="window.recordBallEvent(\'lb\', 3)" class="py-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-900 font-extrabold cursor-pointer">LB 3 (⇄)</button>' +
               '<button type="button" onclick="window.recordBallEvent(\'lb\', 4)" class="py-2.5 rounded-xl bg-blue-200 hover:bg-blue-300 text-blue-950 font-black cursor-pointer">LB 4</button>' +
               '<button type="button" onclick="window.toggleWicketBox(true)" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">☝️ WICKET</button>' +
+              '<button type="button" onclick="window.recordFieldingException(\'catch_drop\')" class="py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-black text-xs cursor-pointer">🧤 Catch Drop</button>' +
+              '<button type="button" onclick="window.recordFieldingException(\'misfield\')" class="py-2.5 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white font-black text-xs cursor-pointer">💨 Misfield</button>' +
             '</div>' +
             '<div class="pt-3 border-t border-slate-200">' +
               '<div class="text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2">✏️ Manual Custom Ball / Extra / Bonus Entry (Updates Total &amp; Result Immediately)</div>' +
@@ -8023,6 +8149,1328 @@
       startApp();
     }
   })();
+
+  // =========================================================================
+  // 12. ADMIN TEAM ENTRY, KNOCKOUT BRACKET EDITOR & MULTI-TOURNAMENT HUB
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    var REGISTRY_KEY = "pdusu_multi_tournaments_v1";
+    var ACTIVE_ID_KEY = "pdusu_active_tournament_id_v1";
+
+    function loadRegistry() {
+      try {
+        var raw = window.localStorage.getItem(REGISTRY_KEY);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) return arr;
+        }
+      } catch (e) {}
+      var defaultEntry = {
+        id: "pdusu_2026_default",
+        name: "SBN PG College, Shrimadhopur — Cricket Tournament 2026–27",
+        org: "Pandit Deendayal Upadhyaya Shekhawati University, Sikar",
+        type: "Cricket (T20 / Knockout)",
+        dates: "20–24 Dec 2026",
+        adminEmails: ["sharmapraveen1601@gmail.com"],
+        storageKey: "pdusu_2026_public_v6",
+        feesKey: "pdusu_2026_fees_v6",
+        createdAt: new Date().toISOString()
+      };
+      saveRegistry([defaultEntry]);
+      return [defaultEntry];
+    }
+
+    function saveRegistry(list) {
+      try {
+        window.localStorage.setItem(REGISTRY_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function getActiveTourneyId() {
+      try {
+        return window.localStorage.getItem(ACTIVE_ID_KEY) || "pdusu_2026_default";
+      } catch (e) {
+        return "pdusu_2026_default";
+      }
+    }
+
+    function setActiveTourneyId(id) {
+      try {
+        window.localStorage.setItem(ACTIVE_ID_KEY, id);
+      } catch (e) {}
+    }
+
+    function getActiveTourneyMeta() {
+      var list = loadRegistry();
+      var aid = getActiveTourneyId();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === aid) return list[i];
+      }
+      return list[0];
+    }
+
+    function applyTourneyHeaderBranding() {
+      var meta = getActiveTourneyMeta();
+      if (!meta) return;
+      var orgEl = document.getElementById("header-org-subtitle");
+      var titleEl = document.getElementById("header-tourney-title");
+      var datesEl = document.getElementById("header-dates-pill");
+      if (orgEl) orgEl.textContent = meta.org || "Tournament Organization";
+      if (titleEl) titleEl.textContent = meta.name || "Tournament Portal";
+      if (datesEl) datesEl.textContent = "📅 " + (meta.dates || "Dates TBD") + " • " + (meta.type || "Knockout");
+      document.title = (meta.name || "Tournament Portal") + " | Multi-Tournament Manager";
+    }
+
+    function readStateForMeta(meta) {
+      try {
+        var raw = window.localStorage.getItem(meta.storageKey);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeStateForMeta(meta, obj) {
+      try {
+        window.localStorage.setItem(meta.storageKey, JSON.stringify(obj));
+      } catch (e) {}
+    }
+
+    // -----------------------------------------------------------------------
+    // A. TEAM ENTRY & KNOCKOUT BRACKET EDITOR (ADMIN ONLY)
+    // -----------------------------------------------------------------------
+    window.openTeamEntryModal = function () {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Admin") === -1) {
+        alert("Team Entry & Knockout Bracket Editor is restricted to Admin only.");
+        return;
+      }
+      var m = document.getElementById("team-entry-modal");
+      if (m) m.classList.remove("hidden");
+      renderTeamEntryModal();
+    };
+
+    window.closeTeamEntryModal = function () {
+      var m = document.getElementById("team-entry-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    function getCurrentTeamsArray() {
+      var meta = getActiveTourneyMeta();
+      var st = readStateForMeta(meta);
+      if (st && Array.isArray(st.teams) && st.teams.length) return st.teams;
+      return [];
+    }
+
+    function saveCurrentTeamsArray(teamsArr) {
+      var meta = getActiveTourneyMeta();
+      var st = readStateForMeta(meta) || { teams: [], matches: {}, squads: {}, fixtureOverrides: {} };
+      st.teams = teamsArr;
+      if (!st.squads) st.squads = {};
+      teamsArr.forEach(function (t) {
+        if (!st.squads[t.id]) {
+          var sq = [];
+          for (var i = 1; i <= 15; i++) sq.push("Player " + i + (i === 1 ? " (C)" : i === 2 ? " (WK)" : ""));
+          st.squads[t.id] = sq;
+        }
+      });
+      st.updatedAt = new Date().toISOString();
+      writeStateForMeta(meta, st);
+    }
+
+    function renderTeamEntryModal() {
+      var body = document.getElementById("team-entry-modal-body");
+      if (!body) return;
+      var meta = getActiveTourneyMeta();
+      var teams = getCurrentTeamsArray();
+
+      var rows = teams.map(function (t, idx) {
+        return '<tr class="border-b border-slate-100 hover:bg-slate-50">' +
+          '<td class="py-2 px-2 font-black text-slate-600">#' + t.id + '</td>' +
+          '<td class="py-2 px-2"><input type="text" id="te-name-' + idx + '" value="' + String(t.name).replace(/"/g, "&quot;") + '" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-navy-900" /></td>' +
+          '<td class="py-2 px-2 w-28"><select id="te-pool-' + idx + '" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold">' +
+            '<option value="A"' + (t.pool === "A" ? " selected" : "") + '>Pool A</option>' +
+            '<option value="B"' + (t.pool === "B" ? " selected" : "") + '>Pool B</option>' +
+          '</select></td>' +
+          '<td class="py-2 px-2 w-28"><input type="number" id="te-fee-' + idx + '" value="' + (Number(t.feeDue) || 1500) + '" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold text-right" /></td>' +
+          '<td class="py-2 px-2 text-right whitespace-nowrap">' +
+            '<button type="button" onclick="window.saveSingleTeamEntry(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer mr-1">Save</button>' +
+            '<button type="button" onclick="window.deleteSingleTeamEntry(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">Delete</button>' +
+          '</td>' +
+        '</tr>';
+      }).join("");
+
+      body.innerHTML =
+        '<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold flex flex-wrap items-center justify-between gap-2">' +
+          '<span>Active Tournament: ' + meta.name + ' (' + teams.length + ' Teams)</span>' +
+          '<span class="text-[11px] font-semibold">Tip: Edit existing teams below or add a new team for the Knockout Bracket.</span>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 items-end">' +
+          '<div class="sm:col-span-5"><label class="block font-bold text-slate-700 mb-1">New Team / College Name *</label>' +
+            '<input id="te-new-name" type="text" placeholder="e.g. Govt. College, Khetri" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" /></div>' +
+          '<div class="sm:col-span-2"><label class="block font-bold text-slate-700 mb-1">Pool</label>' +
+            '<select id="te-new-pool" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold"><option value="A">Pool A</option><option value="B">Pool B</option></select></div>' +
+          '<div class="sm:col-span-2"><label class="block font-bold text-slate-700 mb-1">Entry Fee (₹)</label>' +
+            '<input id="te-new-fee" type="number" value="1600" min="0" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold" /></div>' +
+          '<div class="sm:col-span-3"><button type="button" onclick="window.addNewTeamEntry()" class="w-full py-2 px-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">➕ Add Team to Bracket</button></div>' +
+        '</div>' +
+        '<div class="rounded-xl border border-slate-200 overflow-x-auto max-h-80 overflow-y-auto">' +
+          '<table class="w-full text-left">' +
+            '<thead class="bg-slate-100 text-slate-600 sticky top-0"><tr><th class="py-2 px-2">ID</th><th class="py-2 px-2">Team / College Name</th><th class="py-2 px-2">Pool</th><th class="py-2 px-2 text-right">Fee (₹)</th><th class="py-2 px-2 text-right">Actions</th></tr></thead>' +
+            '<tbody>' + (rows || '<tr><td colspan="5" class="p-4 text-center text-slate-400 italic">No teams yet. Add your first team above!</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">' +
+          '<span class="text-[11px] text-slate-500">Changes are saved in this tournament\'s storage and will reflect across Bracket, Schedule, and Squads after reload.</span>' +
+          '<div class="flex gap-2">' +
+            '<button type="button" onclick="window.closeTeamEntryModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Close</button>' +
+            '<button type="button" onclick="window.location.reload()" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">↻ Apply &amp; Refresh View</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    window.addNewTeamEntry = function () {
+      var nm = (document.getElementById("te-new-name").value || "").trim();
+      var pool = document.getElementById("te-new-pool").value || "A";
+      var fee = Number(document.getElementById("te-new-fee").value) || 0;
+      if (!nm) { alert("Please enter a Team / College name."); return; }
+      var teams = getCurrentTeamsArray();
+      var maxId = 0;
+      teams.forEach(function (t) { if (Number(t.id) > maxId) maxId = Number(t.id); });
+      teams.push({ id: maxId + 1, name: nm, pool: pool, feeDue: fee });
+      saveCurrentTeamsArray(teams);
+      renderTeamEntryModal();
+    };
+
+    window.saveSingleTeamEntry = function (idx) {
+      var teams = getCurrentTeamsArray();
+      if (!teams[idx]) return;
+      var nm = (document.getElementById("te-name-" + idx).value || "").trim();
+      var pool = document.getElementById("te-pool-" + idx).value || "A";
+      var fee = Number(document.getElementById("te-fee-" + idx).value) || 0;
+      if (!nm) { alert("Team name cannot be empty."); return; }
+      teams[idx].name = nm;
+      teams[idx].pool = pool;
+      teams[idx].feeDue = fee;
+      saveCurrentTeamsArray(teams);
+      renderTeamEntryModal();
+    };
+
+    window.deleteSingleTeamEntry = function (idx) {
+      var teams = getCurrentTeamsArray();
+      if (!teams[idx]) return;
+      if (!window.confirm("Remove team \"" + teams[idx].name + "\" from this tournament?")) return;
+      teams.splice(idx, 1);
+      saveCurrentTeamsArray(teams);
+      renderTeamEntryModal();
+    };
+
+    // -----------------------------------------------------------------------
+    // B. MULTI-TOURNAMENT HUB & ADMIN SECURITY (FULL BACKUP & RESTORE)
+    // -----------------------------------------------------------------------
+    window.openTournamentHubModal = function () {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Admin") === -1) {
+        alert("Multi-Tournament Hub is restricted to Admin only.");
+        return;
+      }
+      var m = document.getElementById("tournament-hub-modal");
+      if (m) m.classList.remove("hidden");
+      renderTournamentHubModal();
+    };
+
+    window.closeTournamentHubModal = function () {
+      var m = document.getElementById("tournament-hub-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    function renderTournamentHubModal() {
+      var body = document.getElementById("tournament-hub-modal-body");
+      if (!body) return;
+      var list = loadRegistry();
+      var aid = getActiveTourneyId();
+
+      var cards = list.map(function (t) {
+        var isActive = (t.id === aid);
+        return '<div class="p-3.5 rounded-2xl border ' + (isActive ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200 bg-white') + ' flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="font-black text-navy-900 text-sm">' + t.name + '</span>' +
+              (isActive ? '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">ACTIVE</span>' : '') +
+            '</div>' +
+            '<div class="text-[11px] text-slate-600 mt-0.5">' + (t.org || "") + ' • <strong>' + (t.type || "Knockout") + '</strong> • 📅 ' + (t.dates || "TBD") + '</div>' +
+            '<div class="text-[11px] text-slate-500 mt-0.5">🔒 Admins: <strong>' + ((t.adminEmails || []).join(", ") || "Local Admin") + '</strong></div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+            (!isActive ? '<button type="button" onclick="window.switchActiveTournament(\'' + t.id + '\')" class="px-3 py-1.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">Switch Here</button>' : '') +
+            '<button type="button" onclick="window.exportSingleTournamentBackup(\'' + t.id + '\')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">⬇️ Backup JSON</button>' +
+            (t.id !== "pdusu_2026_default" ? '<button type="button" onclick="window.deleteTournamentEntry(\'' + t.id + '\')" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">Delete</button>' : '') +
+          '</div>' +
+        '</div>';
+      }).join("");
+
+      body.innerHTML =
+        '<div class="space-y-3">' +
+          '<h4 class="font-black text-navy-900 uppercase tracking-wider text-[11px]">Your Hosted Tournaments (' + list.length + ')</h4>' +
+          cards +
+        '</div>' +
+        '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">' +
+          '<h4 class="font-black text-navy-900 uppercase tracking-wider text-[11px]">➕ Create New Tournament (Isolated Data &amp; Dedicated Admin)</h4>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Tournament Name *</label><input id="nt-name" type="text" placeholder="e.g. Shekhawati Inter-College Cup 2027" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" /></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Organization / Host College</label><input id="nt-org" type="text" placeholder="e.g. SBN PG College, Shrimadhopur" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Tournament Type / Format</label>' +
+              '<select id="nt-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
+                '<option>Cricket (T20 / Knockout)</option><option>Cricket (10 Overs / Knockout)</option><option>Cricket (League + Knockout)</option><option>Kho-Kho / Knockout</option><option>Volleyball / Knockout</option><option>Football / Knockout</option><option>Custom Sport / Event</option>' +
+              '</select></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Dates</label><input id="nt-dates" type="text" placeholder="e.g. 10–15 Feb 2027" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+            '<div class="sm:col-span-2"><label class="block font-bold text-slate-700 mb-1">Dedicated Admin Email(s) (comma separated)</label><input id="nt-admins" type="text" placeholder="admin@college.edu.in" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+          '</div>' +
+          '<button type="button" onclick="window.createNewTournament()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">🏆 Create &amp; Launch Tournament</button>' +
+        '</div>' +
+        '<div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">' +
+          '<div><div class="font-black text-indigo-950">🛡️ Full All-Tournaments Security Backup</div><div class="text-[11px] text-indigo-800">Download a single encrypted-ready JSON archive of every tournament, team list, admin roster &amp; fee ledger.</div></div>' +
+          '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" onclick="window.exportAllTournamentsBackup()" class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold cursor-pointer">⬇️ Export All Tournaments</button>' +
+            '<label class="px-4 py-2 rounded-xl bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-300 font-extrabold cursor-pointer">⬆️ Restore Backup<input type="file" accept=".json" class="hidden" onchange="window.importTournamentBackupFile(this)" /></label>' +
+          '</div>' +
+        '</div>';
+    }
+
+    window.createNewTournament = function () {
+      var name = (document.getElementById("nt-name").value || "").trim();
+      var org = (document.getElementById("nt-org").value || "").trim();
+      var type = document.getElementById("nt-type").value;
+      var dates = (document.getElementById("nt-dates").value || "").trim();
+      var admins = (document.getElementById("nt-admins").value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!name) { alert("Please enter a Tournament Name."); return; }
+
+      var id = "trn_" + Date.now();
+      var meta = {
+        id: id,
+        name: name,
+        org: org || "Hosted via Tournament Portal",
+        type: type,
+        dates: dates || "TBD",
+        adminEmails: admins.length ? admins : ["sharmapraveen1601@gmail.com"],
+        storageKey: "pdusu_pub_" + id,
+        feesKey: "pdusu_fee_" + id,
+        createdAt: new Date().toISOString()
+      };
+      var list = loadRegistry();
+      list.push(meta);
+      saveRegistry(list);
+      writeStateForMeta(meta, { teams: [], matches: {}, squads: {}, fixtureOverrides: {}, updatedAt: new Date().toISOString() });
+      try { window.localStorage.setItem(meta.feesKey, JSON.stringify({ payments: {}, trialParticipants: [] })); } catch (e) {}
+      renderTournamentHubModal();
+    };
+
+    window.switchActiveTournament = function (id) {
+      setActiveTourneyId(id);
+      window.location.reload();
+    };
+
+    window.deleteTournamentEntry = function (id) {
+      if (id === "pdusu_2026_default") { alert("Default tournament cannot be deleted."); return; }
+      if (!window.confirm("Delete this tournament and all its local data? Export a backup first!")) return;
+      var list = loadRegistry().filter(function (t) { return t.id !== id; });
+      saveRegistry(list);
+      if (getActiveTourneyId() === id) setActiveTourneyId("pdusu_2026_default");
+      renderTournamentHubModal();
+    };
+
+    function downloadJson(obj, filename) {
+      var blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 500);
+    }
+
+    window.exportSingleTournamentBackup = function (id) {
+      var list = loadRegistry();
+      var meta = list.filter(function (t) { return t.id === id; })[0];
+      if (!meta) return;
+      var payload = {
+        format: "multi_tournament_single_backup_v1",
+        exportedAt: new Date().toISOString(),
+        meta: meta,
+        publicState: readStateForMeta(meta),
+        feeState: (function () { try { return JSON.parse(window.localStorage.getItem(meta.feesKey) || "{}"); } catch (e) { return {}; } })()
+      };
+      downloadJson(payload, "backup_" + meta.id + ".json");
+    };
+
+    window.exportAllTournamentsBackup = function () {
+      var list = loadRegistry();
+      var bundle = list.map(function (meta) {
+        return {
+          meta: meta,
+          publicState: readStateForMeta(meta),
+          feeState: (function () { try { return JSON.parse(window.localStorage.getItem(meta.feesKey) || "{}"); } catch (e) { return {}; } })()
+        };
+      });
+      downloadJson({ format: "multi_tournament_full_archive_v1", exportedAt: new Date().toISOString(), tournaments: bundle }, "ALL_TOURNAMENTS_BACKUP_" + new Date().toISOString().slice(0, 10) + ".json");
+    };
+
+    window.importTournamentBackupFile = function (inputEl) {
+      var file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(reader.result);
+          var list = loadRegistry();
+          if (data.format === "multi_tournament_full_archive_v1" && Array.isArray(data.tournaments)) {
+            data.tournaments.forEach(function (item) {
+              if (!item.meta || !item.meta.id) return;
+              if (!list.some(function (x) { return x.id === item.meta.id; })) list.push(item.meta);
+              if (item.publicState) writeStateForMeta(item.meta, item.publicState);
+              if (item.feeState) window.localStorage.setItem(item.meta.feesKey, JSON.stringify(item.feeState));
+            });
+            saveRegistry(list);
+            alert("Full multi-tournament backup restored!");
+            renderTournamentHubModal();
+          } else if (data.format === "multi_tournament_single_backup_v1" && data.meta) {
+            if (!list.some(function (x) { return x.id === data.meta.id; })) list.push(data.meta);
+            saveRegistry(list);
+            if (data.publicState) writeStateForMeta(data.meta, data.publicState);
+            if (data.feeState) window.localStorage.setItem(data.meta.feesKey, JSON.stringify(data.feeState));
+            alert("Tournament \"" + data.meta.name + "\" restored!");
+            renderTournamentHubModal();
+          } else {
+            alert("Unrecognized backup file format.");
+          }
+        } catch (e) {
+          alert("Invalid JSON file: " + e.message);
+        }
+      };
+      reader.readAsText(file);
+      inputEl.value = "";
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", applyTourneyHeaderBranding);
+    } else {
+      applyTourneyHeaderBranding();
+    }
+  })();
+
+
+  // =========================================================================
+  // 13. POSTER STUDIO, GRANULAR USER RIGHTS & GROUND/VENUE PROFILES
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    var RIGHTS_KEY = "pdusu_user_rights_v1";
+    var GROUNDS_KEY = "pdusu_grounds_profiles_v1";
+    var currentPosterKind = "tournament";
+
+    var RIGHT_KEYS = [
+      { key: "score_live", label: "Live Ball-by-Ball" },
+      { key: "score_manual", label: "Manual Scorecard" },
+      { key: "super_over", label: "Super Over" },
+      { key: "edit_runout", label: "Edit Run Out / Balls" },
+      { key: "edit_xi", label: "Playing XI" },
+      { key: "fees", label: "Fee & Trial Ledger" },
+      { key: "print_export", label: "Print / Export" },
+      { key: "edit_fixture", label: "Fixture / Ground Edit" },
+      { key: "backup_restore", label: "Backup & Restore" },
+      { key: "reset_data", label: "Reset Data" }
+    ];
+
+    function loadRights() {
+      try {
+        var raw = window.localStorage.getItem(RIGHTS_KEY);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) return arr;
+        }
+      } catch (e) {}
+      var def = [
+        {
+          email: "sbn.scorer@college.edu.in",
+          role: "entry",
+          venues: ["SBN"],
+          perms: { score_live: true, score_manual: true, super_over: true, edit_runout: true, edit_xi: true, fees: true, print_export: true, edit_fixture: false, backup_restore: false, reset_data: false }
+        },
+        {
+          email: "aravali.scorer@college.edu.in",
+          role: "entry",
+          venues: ["ARAVALI"],
+          perms: { score_live: true, score_manual: true, super_over: false, edit_runout: false, edit_xi: true, fees: false, print_export: true, edit_fixture: false, backup_restore: false, reset_data: false }
+        },
+        {
+          email: "sml.scorer@college.edu.in",
+          role: "entry",
+          venues: ["SML"],
+          perms: { score_live: true, score_manual: true, super_over: false, edit_runout: false, edit_xi: true, fees: false, print_export: true, edit_fixture: false, backup_restore: false, reset_data: false }
+        }
+      ];
+      saveRights(def);
+      return def;
+    }
+
+    function saveRights(arr) {
+      try { window.localStorage.setItem(RIGHTS_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function loadGrounds() {
+      try {
+        var raw = window.localStorage.getItem(GROUNDS_KEY);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length) return arr;
+        }
+      } catch (e) {}
+      var def = [
+        { code: "SBN", name: "SBN PG College, Shrimadhopur", contact: "9887591630, 7976649492", matches: "2, 4, 5, 6, 7, 12, 13, 16, 17, 18 (Final)" },
+        { code: "ARAVALI", name: "Aravali PG College, NKT", contact: "8769658868", matches: "3, 9, 10, 11, 14, 15" },
+        { code: "SML", name: "SML PG College, JJN", contact: "9460844337", matches: "1, 8" }
+      ];
+      saveGrounds(def);
+      return def;
+    }
+
+    function saveGrounds(arr) {
+      try { window.localStorage.setItem(GROUNDS_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function getActiveMetaSafe() {
+      try {
+        var reg = JSON.parse(window.localStorage.getItem("pdusu_multi_tournaments_v1") || "[]");
+        var aid = window.localStorage.getItem("pdusu_active_tournament_id_v1") || "pdusu_2026_default";
+        for (var i = 0; i < reg.length; i++) {
+          if (reg[i].id === aid) return reg[i];
+        }
+      } catch (e) {}
+      return {
+        name: "SBN PG College, Shrimadhopur — Cricket Tournament 2026–27",
+        org: "Pandit Deendayal Upadhyaya Shekhawati University, Sikar",
+        type: "Cricket (T20 / Knockout)",
+        dates: "20–24 Dec 2026",
+        storageKey: "pdusu_2026_public_v6"
+      };
+    }
+
+    function getActiveTeamsSafe() {
+      var meta = getActiveMetaSafe();
+      try {
+        var st = JSON.parse(window.localStorage.getItem(meta.storageKey) || "{}");
+        if (st && Array.isArray(st.teams) && st.teams.length) return st.teams;
+      } catch (e) {}
+      return [];
+    }
+
+    // -----------------------------------------------------------------------
+    // A. POSTER STUDIO (TOURNAMENT POSTER + KNOCKOUT BRACKET POSTER)
+    // -----------------------------------------------------------------------
+    window.openPosterStudioModal = function (kind) {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Admin") === -1) {
+        alert("Poster Studio is restricted to Admin only.");
+        return;
+      }
+      currentPosterKind = kind || "tournament";
+      var m = document.getElementById("poster-studio-modal");
+      if (m) m.classList.remove("hidden");
+      renderPosterStudio();
+    };
+
+    window.closePosterStudioModal = function () {
+      var m = document.getElementById("poster-studio-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    function buildDynamicBracketSvg(teams, cfg) {
+      var poolA = teams.filter(function (t) { return t.pool === "A"; });
+      var poolB = teams.filter(function (t) { return t.pool === "B"; });
+      var allTeams = poolA.concat(poolB);
+      if (!allTeams.length) allTeams = teams;
+
+      var n = Math.max(2, allTeams.length);
+      var rowH = 38;
+      var topPad = 36;
+      var poolH = n * rowH + 24;
+      var gapPools = 34;
+      var svgH = topPad + poolH * 2 + gapPools + 60;
+      var svgW = 1040;
+
+      function esc(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function renderPoolSvg(arr, label, yBase, colorHex, bgHex) {
+        var h = Math.max(2, arr.length) * rowH;
+        var out = [];
+        out.push('<rect x="12" y="' + yBase + '" width="28" height="' + h + '" rx="6" fill="' + colorHex + '"/>');
+        out.push('<text x="26" y="' + (yBase + h / 2) + '" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle" transform="rotate(-90 26 ' + (yBase + h / 2) + ')">' + esc(label) + '</text>');
+        var matchCenters = [];
+        for (var i = 0; i < arr.length; i++) {
+          var t = arr[i];
+          var y = yBase + i * rowH + 4;
+          out.push('<rect x="48" y="' + y + '" width="245" height="28" rx="5" fill="' + bgHex + '" stroke="' + colorHex + '" stroke-width="1.2"/>');
+          out.push('<rect x="48" y="' + y + '" width="26" height="28" rx="4" fill="' + colorHex + '"/>');
+          out.push('<text x="61" y="' + (y + 18) + '" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle">' + esc(t.id) + '</text>');
+          out.push('<text x="82" y="' + (y + 18) + '" fill="#0f172a" font-size="11" font-weight="800">' + esc(t.name) + '</text>');
+          if (i % 2 === 1) {
+            var yTop = yBase + (i - 1) * rowH + 18;
+            var yBot = y + 14;
+            var yMid = (yTop + yBot) / 2;
+            matchCenters.push({ yMid: yMid, mNum: Math.floor(i / 2) + 1 });
+            out.push('<path d="M293 ' + yTop + ' H322 V' + yBot + ' H293 M322 ' + yMid + ' H346" fill="none" stroke="#334155" stroke-width="2"/>');
+            out.push('<rect x="346" y="' + (yMid - 12) + '" width="92" height="24" rx="5" fill="#0b1933"/>');
+            out.push('<text x="392" y="' + (yMid + 4) + '" fill="#fbbf24" font-size="10" font-weight="900" text-anchor="middle">MATCH ' + (Math.floor(i / 2) + 1) + '</text>');
+          }
+        }
+        if (arr.length % 2 === 1) {
+          var yLast = yBase + (arr.length - 1) * rowH + 18;
+          matchCenters.push({ yMid: yLast, mNum: Math.floor(arr.length / 2) + 1 });
+          out.push('<path d="M293 ' + yLast + ' H438" fill="none" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.8"/>');
+        }
+        var r2Centers = [];
+        for (var j = 0; j < matchCenters.length; j += 2) {
+          var a = matchCenters[j];
+          var b = matchCenters[j + 1];
+          if (!b) {
+            r2Centers.push(a.yMid);
+            continue;
+          }
+          var mid2 = (a.yMid + b.yMid) / 2;
+          r2Centers.push(mid2);
+          out.push('<path d="M438 ' + a.yMid + ' H472 V' + b.yMid + ' H438 M472 ' + mid2 + ' H504" fill="none" stroke="#475569" stroke-width="2"/>');
+          out.push('<rect x="504" y="' + (mid2 - 12) + '" width="108" height="24" rx="5" fill="#1d3a6e"/>');
+          out.push('<text x="558" y="' + (mid2 + 4) + '" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle">' + esc(label.split(" ")[0]) + ' QF</text>');
+        }
+        var semiY = r2Centers.length >= 2 ? (r2Centers[0] + r2Centers[r2Centers.length - 1]) / 2 : (yBase + h / 2);
+        if (r2Centers.length >= 2) {
+          out.push('<path d="M612 ' + r2Centers[0] + ' H650 V' + r2Centers[r2Centers.length - 1] + ' H612 M650 ' + semiY + ' H690" fill="none" stroke="#ea580c" stroke-width="2.4"/>');
+        } else {
+          out.push('<path d="M612 ' + semiY + ' H690" fill="none" stroke="#ea580c" stroke-width="2.4"/>');
+        }
+        out.push('<rect x="690" y="' + (semiY - 14) + '" width="126" height="28" rx="6" fill="#ea580c"/>');
+        out.push('<text x="753" y="' + (semiY + 4) + '" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle">SEMI • ' + esc(label.split(" ")[0]) + '</text>');
+        return { svg: out.join(""), semiY: semiY };
+      }
+
+      var pA = renderPoolSvg(poolA, "POOL A • UPPER", topPad, "#ea580c", "#fff7ed");
+      var pB = renderPoolSvg(poolB, "POOL B • LOWER", topPad + poolH + gapPools, "#1d4ed8", "#eff6ff");
+      var finalY = (pA.semiY + pB.semiY) / 2;
+
+      var finalConnector = '<path d="M816 ' + pA.semiY + ' H855 V' + pB.semiY + ' H816 M855 ' + finalY + ' H882" fill="none" stroke="#071124" stroke-width="3"/>' +
+        '<rect x="882" y="' + (finalY - 36) + '" width="144" height="72" rx="10" fill="#071124" stroke="#f59e0b" stroke-width="2.5"/>' +
+        '<text x="954" y="' + (finalY - 12) + '" fill="#fbbf24" font-size="11" font-weight="900" text-anchor="middle">GRAND FINAL</text>' +
+        '<text x="954" y="' + (finalY + 6) + '" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">🏆 CHAMPION</text>' +
+        '<text x="954" y="' + (finalY + 22) + '" fill="#cbd5e1" font-size="9" font-weight="700" text-anchor="middle">' + esc(cfg.dates) + '</text>';
+
+      return '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" class="w-full h-auto bg-white rounded-xl border border-slate-200">' +
+        pA.svg + pB.svg + finalConnector +
+      '</svg>';
+    }
+
+    function buildPosterCanvasHTML(kind, cfg) {
+      var teams = getActiveTeamsSafe();
+      var grounds = loadGrounds();
+
+      if (kind === "bracket") {
+        return '<div id="poster-export-canvas" style="background:linear-gradient(135deg,#071124 0%,#13274c 55%,#1d3a6e 100%);" class="rounded-2xl p-5 text-white border-4 border-amber-400 space-y-4">' +
+          '<div class="text-center border-b border-white/20 pb-3">' +
+            '<div class="text-[11px] font-black uppercase tracking-widest text-amber-300">' + cfg.org + '</div>' +
+            '<h2 class="text-xl sm:text-2xl font-black mt-1">' + cfg.title + '</h2>' +
+            '<div class="text-xs font-bold text-emerald-300 mt-1">🏆 DYNAMIC TEAM KNOCKOUT CHART • ' + cfg.dates + ' • ' + teams.length + ' Teams</div>' +
+          '</div>' +
+          buildDynamicBracketSvg(teams, cfg) +
+          '<div class="flex flex-wrap justify-between gap-2 text-[11px] text-slate-200 border-t border-white/20 pt-2.5">' +
+            '<span>🏟️ Grounds: ' + grounds.map(function (g) { return g.name; }).join(" • ") + '</span>' +
+            '<span>📞 ' + cfg.contact + '</span>' +
+          '</div>' +
+        '</div>';
+      }
+
+      return '<div id="poster-export-canvas" style="background:linear-gradient(135deg,#071124 0%,#0b1933 45%,#ea580c 140%);" class="rounded-2xl p-7 text-white border-4 border-amber-400 space-y-5">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black uppercase tracking-widest text-amber-300">' +
+          '<span>' + cfg.org + '</span>' +
+          '<span class="px-3 py-1 rounded-full bg-amber-400 text-navy-950">' + cfg.badge + '</span>' +
+        '</div>' +
+        '<div class="text-center py-3 space-y-2">' +
+          '<div class="text-4xl">🏏</div>' +
+          '<h2 class="text-2xl sm:text-3xl font-black tracking-tight">' + cfg.title + '</h2>' +
+          '<p class="text-sm font-bold text-amber-200">' + cfg.tagline + '</p>' +
+          '<div class="inline-block mt-2 px-4 py-1.5 rounded-xl bg-white/15 border border-white/25 text-xs font-extrabold">📅 ' + cfg.dates + ' • ' + teams.length + ' Participating Teams</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">' +
+          grounds.map(function (g) {
+            return '<div class="p-3 rounded-xl bg-white/10 border border-white/15">' +
+              '<div class="font-black text-amber-300">🏟️ ' + g.name + '</div>' +
+              '<div class="text-[11px] text-slate-200 mt-1">Matches: ' + g.matches + '</div>' +
+              '<div class="text-[11px] text-emerald-300 font-bold mt-1">📞 ' + g.contact + '</div>' +
+            '</div>';
+          }).join("") +
+        '</div>' +
+        '<div class="p-3 rounded-xl bg-black/30 border border-white/15 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+          '<span>⏰ Report 30 minutes before scheduled match time • Selection Trial info included by organizers</span>' +
+          '<span class="font-black text-amber-300">📞 ' + cfg.contact + '</span>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderPosterStudio() {
+      var body = document.getElementById("poster-studio-body");
+      if (!body) return;
+      var meta = getActiveMetaSafe();
+      var grounds = loadGrounds();
+      var cfg = {
+        org: meta.org || "PDUSU, Sikar",
+        title: meta.name || "Tournament Poster",
+        dates: meta.dates || "20–24 Dec 2026",
+        badge: meta.type || "OFFICIAL TOURNAMENT",
+        tagline: "Inter-Collegiate Championship • Live Scoring & Knockout Draw",
+        theme: "Official Draw",
+        contact: (grounds[0] && grounds[0].contact) || "9887591630, 7976649492"
+      };
+
+      body.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex gap-2">' +
+            '<button type="button" onclick="window.setPosterKind(\'tournament\')" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ' + (currentPosterKind === "tournament" ? "bg-navy-900 text-white" : "bg-slate-100 text-slate-700") + '">📣 Tournament Poster</button>' +
+            '<button type="button" onclick="window.setPosterKind(\'bracket\')" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ' + (currentPosterKind === "bracket" ? "bg-navy-900 text-white" : "bg-slate-100 text-slate-700") + '">🏆 Knockout Bracket Poster</button>' +
+          '</div>' +
+          '<div class="flex gap-2">' +
+            '<button type="button" onclick="window.downloadPosterHtml()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">⬇️ Download Poster (.html)</button>' +
+            '<button type="button" onclick="window.printPosterCanvas()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">🖨️ Print / Save PDF</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Poster Headline</label><input id="ps-title" type="text" value="' + String(cfg.title).replace(/"/g, "&quot;") + '" oninput="window.refreshPosterPreview()" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold" /></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Tagline / Subtitle</label><input id="ps-tagline" type="text" value="' + cfg.tagline + '" oninput="window.refreshPosterPreview()" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold" /></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Helpline / Contact</label><input id="ps-contact" type="text" value="' + cfg.contact + '" oninput="window.refreshPosterPreview()" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold" /></div>' +
+        '</div>' +
+        '<div id="poster-preview-wrap">' + buildPosterCanvasHTML(currentPosterKind, cfg) + '</div>';
+    }
+
+    window.setPosterKind = function (k) {
+      currentPosterKind = k;
+      renderPosterStudio();
+    };
+
+    window.refreshPosterPreview = function () {
+      var meta = getActiveMetaSafe();
+      var grounds = loadGrounds();
+      var cfg = {
+        org: meta.org || "PDUSU, Sikar",
+        title: (document.getElementById("ps-title") || {}).value || meta.name,
+        dates: meta.dates || "20–24 Dec 2026",
+        badge: meta.type || "OFFICIAL TOURNAMENT",
+        tagline: (document.getElementById("ps-tagline") || {}).value || "",
+        theme: "Official Draw",
+        contact: (document.getElementById("ps-contact") || {}).value || ((grounds[0] && grounds[0].contact) || "")
+      };
+      var wrap = document.getElementById("poster-preview-wrap");
+      if (wrap) wrap.innerHTML = buildPosterCanvasHTML(currentPosterKind, cfg);
+    };
+
+    window.downloadPosterHtml = function () {
+      var el = document.getElementById("poster-export-canvas");
+      if (!el) return;
+      var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Tournament Poster</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 bg-slate-100">' + el.outerHTML + '</body></html>';
+      var blob = new Blob([html], { type: "text/html" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = currentPosterKind + "_poster_" + new Date().toISOString().slice(0, 10) + ".html";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    };
+
+    window.printPosterCanvas = function () {
+      var el = document.getElementById("poster-export-canvas");
+      if (!el) return;
+      var w = window.open("", "_blank");
+      if (!w) { alert("Please allow pop-ups to print the poster."); return; }
+      w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Poster Print</title><script src="https://cdn.tailwindcss.com"><\/script></head><body class="p-6 bg-white" onload="window.print()">' + el.outerHTML + '</body></html>');
+      w.document.close();
+    };
+
+    // -----------------------------------------------------------------------
+    // B. GRANULAR USER RIGHTS & GROUND/VENUE PROFILES (MAIN ADMIN)
+    // -----------------------------------------------------------------------
+    window.openUserRightsModal = function () {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Admin") === -1) {
+        alert("User Rights & Ground Manager is restricted to Main Admin only.");
+        return;
+      }
+      var m = document.getElementById("user-rights-modal");
+      if (m) m.classList.remove("hidden");
+      renderUserRightsModal();
+    };
+
+    window.closeUserRightsModal = function () {
+      var m = document.getElementById("user-rights-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    function renderUserRightsModal() {
+      var body = document.getElementById("user-rights-modal-body");
+      if (!body) return;
+      var users = loadRights();
+      var grounds = loadGrounds();
+
+      var userCards = users.map(function (u, idx) {
+        var permChecks = RIGHT_KEYS.map(function (rk) {
+          var checked = Boolean(u.perms && u.perms[rk.key]);
+          return '<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-semibold cursor-pointer">' +
+            '<input type="checkbox" ' + (checked ? "checked" : "") + ' onchange="window.toggleUserPerm(' + idx + ',\'' + rk.key + '\',this.checked)" />' +
+            '<span>' + rk.label + '</span>' +
+          '</label>';
+        }).join("");
+
+        var groundChecks = grounds.map(function (g) {
+          var hasG = Array.isArray(u.venues) && u.venues.indexOf(g.code) !== -1;
+          return '<label class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-amber-950 cursor-pointer">' +
+            '<input type="checkbox" ' + (hasG ? "checked" : "") + ' onchange="window.toggleUserGround(' + idx + ',\'' + g.code + '\',this.checked)" />' +
+            '<span>' + g.code + '</span>' +
+          '</label>';
+        }).join("");
+
+        return '<div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="font-black text-navy-900 text-sm">' + u.email + '</span>' +
+              '<div class="flex flex-wrap gap-1.5">' + groundChecks + '</div>' +
+            '</div>' +
+            '<div class="flex gap-1.5">' +
+              '<button type="button" onclick="window.setUserAllPerms(' + idx + ',true)" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold cursor-pointer">Grant All</button>' +
+              '<button type="button" onclick="window.setUserAllPerms(' + idx + ',false)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Clear All</button>' +
+              '<button type="button" onclick="window.deleteRightUser(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold cursor-pointer">Remove</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' + permChecks + '</div>' +
+        '</div>';
+      }).join("");
+
+      var groundRows = grounds.map(function (g, gIdx) {
+        return '<div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">' +
+          '<div><span class="font-black text-navy-900">' + g.code + '</span> — <span class="font-bold">' + g.name + '</span> <span class="text-slate-500">• 📞 ' + g.contact + '</span></div>' +
+          (grounds.length > 1 ? '<button type="button" onclick="window.deleteGroundProfile(' + gIdx + ')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold cursor-pointer">Remove</button>' : '') +
+        '</div>';
+      }).join("");
+
+      body.innerHTML =
+        '<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap gap-2 items-end">' +
+          '<div class="flex-1 min-w-[220px]"><label class="block font-bold text-slate-700 mb-1">Add User Email</label><input id="ur-new-email" type="email" placeholder="scorer2@college.edu.in" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Default Ground</label><select id="ur-new-ground" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' + grounds.map(function (g) { return '<option value="' + g.code + '">' + g.code + '</option>'; }).join("") + '</select></div>' +
+          '<button type="button" onclick="window.addRightUser()" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">+ Add User</button>' +
+        '</div>' +
+        '<div class="space-y-3">' + userCards + '</div>' +
+        '<div class="pt-4 border-t border-slate-200 space-y-3">' +
+          '<h4 class="font-black text-navy-900 uppercase tracking-wider text-[11px]">🏟️ Grounds / Venues Selection Profiles (Like SBN / Aravali / SML)</h4>' +
+          '<div class="space-y-2">' + groundRows + '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-4 gap-2">' +
+            '<input id="gr-code" type="text" placeholder="Code (e.g. SIKAR)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold uppercase" />' +
+            '<input id="gr-name" type="text" placeholder="Ground / College Name" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />' +
+            '<div class="flex gap-1.5"><input id="gr-contact" type="text" placeholder="Contact #" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /><button type="button" onclick="window.addGroundProfile()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-extrabold cursor-pointer shrink-0">+ Add</button></div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    window.addRightUser = function () {
+      var em = ((document.getElementById("ur-new-email") || {}).value || "").trim().toLowerCase();
+      var gr = ((document.getElementById("ur-new-ground") || {}).value || "SBN");
+      if (!em) { alert("Enter a valid email."); return; }
+      var users = loadRights();
+      users.push({
+        email: em,
+        role: "entry",
+        venues: [gr],
+        perms: { score_live: true, score_manual: true, super_over: false, edit_runout: false, edit_xi: true, fees: false, print_export: true, edit_fixture: false, backup_restore: false, reset_data: false }
+      });
+      saveRights(users);
+      renderUserRightsModal();
+    };
+
+    window.toggleUserPerm = function (idx, key, val) {
+      var users = loadRights();
+      if (!users[idx]) return;
+      if (!users[idx].perms) users[idx].perms = {};
+      users[idx].perms[key] = Boolean(val);
+      saveRights(users);
+    };
+
+    window.toggleUserGround = function (idx, code, val) {
+      var users = loadRights();
+      if (!users[idx]) return;
+      var arr = Array.isArray(users[idx].venues) ? users[idx].venues.slice() : [];
+      var pos = arr.indexOf(code);
+      if (val && pos === -1) arr.push(code);
+      if (!val && pos !== -1) arr.splice(pos, 1);
+      users[idx].venues = arr;
+      saveRights(users);
+    };
+
+    window.setUserAllPerms = function (idx, flag) {
+      var users = loadRights();
+      if (!users[idx]) return;
+      users[idx].perms = {};
+      RIGHT_KEYS.forEach(function (rk) { users[idx].perms[rk.key] = Boolean(flag); });
+      saveRights(users);
+      renderUserRightsModal();
+    };
+
+    window.deleteRightUser = function (idx) {
+      var users = loadRights();
+      if (!users[idx]) return;
+      users.splice(idx, 1);
+      saveRights(users);
+      renderUserRightsModal();
+    };
+
+    window.addGroundProfile = function () {
+      var code = ((document.getElementById("gr-code") || {}).value || "").trim().toUpperCase();
+      var name = ((document.getElementById("gr-name") || {}).value || "").trim();
+      var contact = ((document.getElementById("gr-contact") || {}).value || "").trim();
+      if (!code || !name) { alert("Enter both Ground Code and Name."); return; }
+      var grounds = loadGrounds();
+      grounds.push({ code: code, name: name, contact: contact || "TBA", matches: "Assigned by Admin" });
+      saveGrounds(grounds);
+      renderUserRightsModal();
+    };
+
+    window.deleteGroundProfile = function (idx) {
+      var grounds = loadGrounds();
+      if (!grounds[idx]) return;
+      grounds.splice(idx, 1);
+      saveGrounds(grounds);
+      renderUserRightsModal();
+    };
+  })();
+
+
+  // =========================================================================
+  // 14. ADMIN USER/PASSWORD PROVISIONING, RESET & MATCH/GROUND ACCESS
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    var ACCTS_KEY = "pdusu_portal_accounts_v1";
+
+    function loadAccounts() {
+      try {
+        var raw = window.localStorage.getItem(ACCTS_KEY);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr;
+        }
+      } catch (e) {}
+      var seed = [
+        { email: "sharmapraveen1601@gmail.com", role: "admin", grounds: ["ALL"], matches: ["ALL"], passwordHint: "Firebase/Admin", active: true, updatedAt: new Date().toISOString() },
+        { email: "sbn.scorer@college.edu.in", role: "entry", grounds: ["SBN"], matches: [], passwordHint: "Set by Admin", active: true, updatedAt: new Date().toISOString() }
+      ];
+      saveAccounts(seed);
+      return seed;
+    }
+
+    function saveAccounts(arr) {
+      try { window.localStorage.setItem(ACCTS_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function hashPreview(pw) {
+      if (!pw) return "••••••••";
+      var h = 0;
+      for (var i = 0; i < pw.length; i++) h = ((h << 5) - h + pw.charCodeAt(i)) | 0;
+      return "SHA-" + Math.abs(h).toString(16).toUpperCase().slice(0, 6);
+    }
+
+    window.openUserAccountModal = function () {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Admin") === -1) {
+        alert("User & Password Management is restricted to Main Admin only.");
+        return;
+      }
+      var m = document.getElementById("user-account-modal");
+      if (m) m.classList.remove("hidden");
+      renderUserAccountModal();
+    };
+
+    window.closeUserAccountModal = function () {
+      var m = document.getElementById("user-account-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    function renderUserAccountModal() {
+      var body = document.getElementById("user-account-modal-body");
+      if (!body) return;
+      var accts = loadAccounts();
+      var allMatchIds = ["M1","M2","M3","M4","M5","M6","M7","M8","M9","M10","M11","M12","M13","M14","M15","M16","M17","M18"];
+
+      var rows = accts.map(function (a, idx) {
+        var scopeText = a.role === "admin"
+          ? "ALL Grounds & ALL Matches"
+          : ("Grounds: " + ((a.grounds || []).join(", ") || "None") + " • Matches: " + ((a.matches && a.matches.length) ? a.matches.join(", ") : "All at assigned ground"));
+        return '<div class="p-3.5 rounded-2xl border border-slate-200 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">' +
+          '<div class="space-y-1">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="font-black text-navy-900 text-sm">' + a.email + '</span>' +
+              '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ' + (a.role === "admin" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") + '">' + a.role + '</span>' +
+              '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">' + (a.passwordHash || "••••••••") + '</span>' +
+            '</div>' +
+            '<div class="text-[11px] text-slate-600 font-semibold">🎯 ' + scopeText + '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+            '<button type="button" onclick="window.adminResetUserPassword(' + idx + ')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold cursor-pointer">🔑 Reset Password</button>' +
+            (a.email !== "sharmapraveen1601@gmail.com" ? '<button type="button" onclick="window.deletePortalAccount(' + idx + ')" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold cursor-pointer">Delete</button>' : '') +
+          '</div>' +
+        '</div>';
+      }).join("");
+
+      body.innerHTML =
+        '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">' +
+          '<h4 class="font-black text-navy-900 uppercase tracking-wider text-[11px]">➕ Create Scorer / User Account &amp; Scope Access</h4>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">User Email *</label><input id="ua-email" type="email" placeholder="scorer.m1@college.edu.in" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Initial Password *</label><input id="ua-pass" type="password" placeholder="Min 6 chars" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Role</label><select id="ua-role" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"><option value="entry">Data Entry (Scorer)</option><option value="admin">Admin</option></select></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Ground Access (comma separated)</label><input id="ua-grounds" type="text" value="SBN" placeholder="SBN, ARAVALI, SML or ALL" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" /></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Particular Match Access (optional, e.g. M1, M4, M18)</label><input id="ua-matches" type="text" placeholder="Leave blank for all matches at ground" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" /></div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<button type="button" onclick="window.createPortalAccount()" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black cursor-pointer">👤 Save Account &amp; Access Policy</button>' +
+'<label class="text-[11px] font-bold text-slate-700">Tournament Scope:</label>' +'<select id="ua-tourney" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-[11px]"><option value="active">Active Tournament</option><option value="all">All Tournaments</option></select>' +'<span class="text-[11px] text-slate-500">Main Admin can delegate a tournament admin &amp; assign rights in 🛡️ User Rights.</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="space-y-2.5">' +
+          '<h4 class="font-black text-navy-900 uppercase tracking-wider text-[11px]">Provisioned Accounts (' + accts.length + ')</h4>' +
+          rows +
+        '</div>' +
+        '<div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 space-y-1">' +
+          '<div class="font-black">💡 Recommended Cricbuzz-Grade Additions for This Portal</div>' +
+          '<div class="text-[11px] text-indigo-900">• <strong>Chase Win-Probability &amp; Wagon Wheel</strong> inside Live Match Center • <strong>QR Shareable Public Scoreboard</strong> • <strong>Server-side Firestore Rules</strong> enforcing <code>request.auth.token.email</code> per match/ground • <strong>Automated Match Sign-off Audit Log</strong>.</div>' +
+        '</div>';
+    }
+
+    window.createPortalAccount = function () {
+      var email = ((document.getElementById("ua-email") || {}).value || "").trim().toLowerCase();
+      var pass = ((document.getElementById("ua-pass") || {}).value || "");
+      var role = ((document.getElementById("ua-role") || {}).value || "entry");
+      var grounds = ((document.getElementById("ua-grounds") || {}).value || "SBN").split(",").map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean);
+      var matches = ((document.getElementById("ua-matches") || {}).value || "").split(",").map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean);
+      if (!email || pass.length < 6) { alert("Enter a valid email and a password of at least 6 characters."); return; }
+
+      var accts = loadAccounts();
+      var existingIdx = -1;
+      for (var i = 0; i < accts.length; i++) {
+        if (accts[i].email === email) { existingIdx = i; break; }
+      }
+      var rec = {
+        email: email,
+        role: role,
+        grounds: role === "admin" ? ["ALL"] : grounds,
+        matches: role === "admin" ? ["ALL"] : matches,
+        passwordHash: hashPreview(pass),
+        active: true,
+        updatedAt: new Date().toISOString()
+      };
+      if (existingIdx !== -1) accts[existingIdx] = rec;
+      else accts.push(rec);
+      saveAccounts(accts);
+      renderUserAccountModal();
+    };
+
+    window.adminResetUserPassword = function (idx) {
+      var accts = loadAccounts();
+      var acct = accts[idx];
+      if (!acct) return;
+      var newPw = window.prompt("Enter new password for " + acct.email + " (min 6 chars):", "");
+      if (!newPw || newPw.length < 6) { alert("Password reset cancelled or too short."); return; }
+      acct.passwordHash = hashPreview(newPw);
+      acct.updatedAt = new Date().toISOString();
+      saveAccounts(accts);
+      alert("Password reset recorded for " + acct.email + " (" + acct.passwordHash + ").");
+      renderUserAccountModal();
+    };
+
+    window.deletePortalAccount = function (idx) {
+      var accts = loadAccounts();
+      if (!accts[idx]) return;
+      if (!window.confirm("Delete account " + accts[idx].email + "?")) return;
+      accts.splice(idx, 1);
+      saveAccounts(accts);
+      renderUserAccountModal();
+    };
+
+    window.requestUserPasswordReset = function () {
+      var email = ((document.getElementById("login-email") || {}).value || "").trim().toLowerCase();
+      var statusEl = document.getElementById("reset-status-msg");
+      if (!email) { alert("Enter your email ID in the login field first."); return; }
+      if (window.firebase && window.firebase.apps && window.firebase.apps.length && window.firebase.auth) {
+        window.firebase.auth().sendPasswordResetEmail(email)
+          .then(function () { if (statusEl) statusEl.textContent = "Reset email sent!"; })
+          .catch(function (err) { if (statusEl) statusEl.textContent = err.message; });
+      } else {
+        if (statusEl) statusEl.textContent = "Local mode: ask Admin to reset password.";
+      }
+    };
+  })();
+
+
+  // =========================================================================
+  // 15. BALL-TO-BALL MISFIELD & CATCH DROP TRACKER + MATCH/PLAYER REPORTS
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    var FIELDING_KEY = "pdusu_fielding_events_v1";
+    var activeFilterMatch = "ALL";
+    var activeFilterType = "ALL";
+
+    function loadFieldingEvents() {
+      try {
+        var raw = window.localStorage.getItem(FIELDING_KEY);
+        if (raw) {
+          var arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr;
+        }
+      } catch (e) {}
+      return [];
+    }
+
+    function saveFieldingEvents(arr) {
+      try { window.localStorage.setItem(FIELDING_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function getActiveSquadPlayers() {
+      var names = [];
+      try {
+        var reg = JSON.parse(window.localStorage.getItem("pdusu_multi_tournaments_v1") || "[]");
+        var aid = window.localStorage.getItem("pdusu_active_tournament_id_v1") || "pdusu_2026_default";
+        var meta = reg.filter(function (r) { return r.id === aid; })[0];
+        if (meta) {
+          var st = JSON.parse(window.localStorage.getItem(meta.storageKey) || "{}");
+          if (st && st.squads) {
+            Object.keys(st.squads).forEach(function (k) {
+              (st.squads[k] || []).forEach(function (p) {
+                var clean = String(p || "").replace(/\s*\((C|WK)\)/g, "").trim();
+                if (clean && names.indexOf(clean) === -1) names.push(clean);
+              });
+            });
+          }
+        }
+      } catch (e) {}
+      if (!names.length) {
+        for (var i = 1; i <= 11; i++) names.push("Player " + i);
+      }
+      return names;
+    }
+
+    window.recordFieldingException = function (kind) {
+      var badge = document.getElementById("role-badge");
+      if (badge && badge.textContent.indexOf("Public") !== -1) {
+        alert("Sign in as Data Entry or Admin to log ball-to-ball fielding exceptions.");
+        return;
+      }
+      var matchBadge = (document.getElementById("modal-match-badge") || {}).textContent || "MATCH 1";
+      var mMatch = matchBadge.match(/MATCH\s+(\d+)/i);
+      var matchId = mMatch ? ("M" + mMatch[1]) : "M1";
+
+      var fielder = window.prompt(
+        (kind === "catch_drop" ? "🧤 Catch Drop" : "💨 Misfield") + " — Enter Fielder Name:",
+        (document.getElementById("live-bowler") || {}).value || ""
+      );
+      if (!fielder || !fielder.trim()) return;
+
+      var batter = window.prompt("Batter on strike:", (document.getElementById("live-striker") || {}).value || "");
+      var extraRuns = Number(window.prompt("Extra / saved runs conceded on this ball (0–6):", kind === "catch_drop" ? "0" : "2")) || 0;
+      var overBall = window.prompt("Over.Ball (e.g. 14.3):", "0.0") || "0.0";
+      var note = window.prompt("Short fielding note (e.g. Slip, Deep Midwicket, Overthrow):", "") || "";
+
+      var events = loadFieldingEvents();
+      events.push({
+        id: "FLD-" + Date.now(),
+        matchId: matchId,
+        type: kind === "catch_drop" ? "catch_drop" : "misfield",
+        playerName: fielder.trim(),
+        batterName: (batter || "").trim(),
+        overBall: overBall.trim(),
+        extraRuns: Math.max(0, extraRuns),
+        note: note.trim(),
+        createdAt: new Date().toISOString()
+      });
+      saveFieldingEvents(events);
+      alert((kind === "catch_drop" ? "Catch Drop" : "Misfield") + " logged for " + fielder.trim() + " in " + matchId + ".");
+      if (document.getElementById("tab-fielding")) window.renderFieldingReports();
+    };
+
+    window.setFieldingFilter = function (matchVal, typeVal) {
+      if (matchVal !== undefined) activeFilterMatch = matchVal;
+      if (typeVal !== undefined) activeFilterType = typeVal;
+      window.renderFieldingReports();
+    };
+
+    window.addFieldingEventManual = function () {
+      var matchId = (document.getElementById("fe-match") || {}).value || "M1";
+      var type = (document.getElementById("fe-type") || {}).value || "misfield";
+      var playerName = ((document.getElementById("fe-player") || {}).value || "").trim();
+      var batterName = ((document.getElementById("fe-batter") || {}).value || "").trim();
+      var overBall = ((document.getElementById("fe-over") || {}).value || "0.0").trim();
+      var extraRuns = Math.max(0, Number((document.getElementById("fe-runs") || {}).value) || 0);
+      var note = ((document.getElementById("fe-note") || {}).value || "").trim();
+      if (!playerName) { alert("Please enter Fielder Name."); return; }
+
+      var events = loadFieldingEvents();
+      events.push({
+        id: "FLD-" + Date.now(),
+        matchId: matchId,
+        type: type,
+        playerName: playerName,
+        batterName: batterName,
+        overBall: overBall,
+        extraRuns: extraRuns,
+        note: note,
+        createdAt: new Date().toISOString()
+      });
+      saveFieldingEvents(events);
+      window.renderFieldingReports();
+    };
+
+    window.deleteFieldingEvent = function (id) {
+      var events = loadFieldingEvents().filter(function (e) { return e.id !== id; });
+      saveFieldingEvents(events);
+      window.renderFieldingReports();
+    };
+
+    window.exportFieldingCsv = function () {
+      var events = loadFieldingEvents();
+      var lines = ["Match,Type,Over.Ball,Fielder,Batter,ExtraRuns,Note,Timestamp"];
+      events.forEach(function (e) {
+        lines.push([e.matchId, e.type, e.overBall, e.playerName, e.batterName, e.extraRuns, e.note, e.createdAt]
+          .map(function (v) { return '"' + String(v || "").replace(/"/g, '""') + '"'; }).join(","));
+      });
+      var blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "misfield_catch_drop_report_" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 400);
+    };
+
+    window.renderFieldingReports = function () {
+      var box = document.getElementById("fielding-report-container");
+      if (!box) return;
+      var allEvents = loadFieldingEvents();
+      var filtered = allEvents.filter(function (e) {
+        if (activeFilterMatch !== "ALL" && e.matchId !== activeFilterMatch) return false;
+        if (activeFilterType !== "ALL" && e.type !== activeFilterType) return false;
+        return true;
+      });
+
+      var totalMisfields = allEvents.filter(function (e) { return e.type === "misfield"; }).length;
+      var totalDrops = allEvents.filter(function (e) { return e.type === "catch_drop"; }).length;
+      var totalRunsLeaked = allEvents.reduce(function (s, e) { return s + (Number(e.extraRuns) || 0); }, 0);
+
+      // Player-wise aggregation
+      var playerMap = {};
+      filtered.forEach(function (e) {
+        var k = e.playerName || "Unknown";
+        if (!playerMap[k]) playerMap[k] = { player: k, misfields: 0, drops: 0, runsLeaked: 0, matches: {} };
+        if (e.type === "misfield") playerMap[k].misfields++;
+        else playerMap[k].drops++;
+        playerMap[k].runsLeaked += Number(e.extraRuns) || 0;
+        playerMap[k].matches[e.matchId] = true;
+      });
+      var playerRows = Object.keys(playerMap).map(function (k) { return playerMap[k]; })
+        .sort(function (a, b) { return (b.drops * 2 + b.misfields) - (a.drops * 2 + a.misfields); });
+
+      // Match-wise aggregation
+      var matchMap = {};
+      allEvents.forEach(function (e) {
+        if (!matchMap[e.matchId]) matchMap[e.matchId] = { matchId: e.matchId, misfields: 0, drops: 0, runsLeaked: 0 };
+        if (e.type === "misfield") matchMap[e.matchId].misfields++;
+        else matchMap[e.matchId].drops++;
+        matchMap[e.matchId].runsLeaked += Number(e.extraRuns) || 0;
+      });
+      var matchRows = Object.keys(matchMap).map(function (k) { return matchMap[k]; });
+
+      var matchOpts = ["M1","M2","M3","M4","M5","M6","M7","M8","M9","M10","M11","M12","M13","M14","M15","M16","M17","M18"]
+        .map(function (m) { return '<option value="' + m + '"' + (activeFilterMatch === m ? " selected" : "") + '>' + m + '</option>'; }).join("");
+      var playerOpts = getActiveSquadPlayers().map(function (p) { return '<option value="' + p.replace(/"/g, "&quot;") + '"></option>'; }).join("");
+
+      box.innerHTML =
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">' +
+          '<div class="cric-card p-4"><div class="text-[11px] font-black uppercase text-slate-500">Total Misfields</div><div class="text-2xl font-black text-cyan-700 mt-1">' + totalMisfields + '</div></div>' +
+          '<div class="cric-card p-4"><div class="text-[11px] font-black uppercase text-slate-500">Catch Drops</div><div class="text-2xl font-black text-fuchsia-700 mt-1">' + totalDrops + '</div></div>' +
+          '<div class="cric-card p-4"><div class="text-[11px] font-black uppercase text-slate-500">Runs Leaked / Cost</div><div class="text-2xl font-black text-rose-700 mt-1">' + totalRunsLeaked + '</div></div>' +
+          '<div class="cric-card p-4 flex flex-col justify-between"><div class="text-[11px] font-black uppercase text-slate-500">Export Ledger</div><button type="button" onclick="window.exportFieldingCsv()" class="mt-2 px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-extrabold cursor-pointer">⬇️ Export CSV</button></div>' +
+        '</div>' +
+
+        '<div class="cric-card p-4 sm:p-5 space-y-3 text-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<h3 class="text-sm font-black text-navy-900">⚾ Ball-to-Ball Misfield &amp; Catch Drop Entry</h3>' +
+            '<div class="flex gap-2">' +
+              '<select onchange="window.setFieldingFilter(this.value, undefined)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold"><option value="ALL">All Matches</option>' + matchOpts + '</select>' +
+              '<select onchange="window.setFieldingFilter(undefined, this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold"><option value="ALL"' + (activeFilterType==="ALL"?" selected":"") + '>All Types</option><option value="misfield"' + (activeFilterType==="misfield"?" selected":"") + '>Misfield</option><option value="catch_drop"' + (activeFilterType==="catch_drop"?" selected":"") + '>Catch Drop</option></select>' +
+            '</div>' +
+          '</div>' +
+          '<datalist id="fielding-player-list">' + playerOpts + '</datalist>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-7 gap-2 items-end bg-slate-50 p-3 rounded-xl border border-slate-200">' +
+            '<select id="fe-match" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-bold">' + matchOpts + '</select>' +
+            '<select id="fe-type" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-bold"><option value="misfield">💨 Misfield</option><option value="catch_drop">🧤 Catch Drop</option></select>' +
+            '<input id="fe-player" list="fielding-player-list" placeholder="Fielder Name *" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-bold" />' +
+            '<input id="fe-batter" placeholder="Batter Name" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />' +
+            '<input id="fe-over" placeholder="Over.Ball (e.g. 12.4)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />' +
+            '<input id="fe-runs" type="number" min="0" value="2" placeholder="Runs" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-bold" />' +
+            '<button type="button" onclick="window.addFieldingEventManual()" class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">+ Log Ball</button>' +
+          '</div>' +
+          '<input id="fe-note" placeholder="Optional position / note (e.g. Slip, Deep Cover, Overthrow)" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs" />' +
+        '</div>' +
+
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">' +
+          '<div class="cric-card p-5 space-y-3">' +
+            '<h3 class="text-sm font-black text-navy-900">👤 Player-Wise Misfield &amp; Catch Drop Report</h3>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50 text-slate-500 border-b"><tr><th class="py-2 px-2">Player</th><th class="py-2 px-2 text-right">Misfields</th><th class="py-2 px-2 text-right">Catch Drops</th><th class="py-2 px-2 text-right">Runs Leaked</th><th class="py-2 px-2">Matches</th></tr></thead><tbody>' +
+              (playerRows.length ? playerRows.map(function (r) {
+                return '<tr class="border-b border-slate-100"><td class="py-2 px-2 font-bold text-navy-900">' + r.player + '</td><td class="py-2 px-2 text-right font-bold text-cyan-700">' + r.misfields + '</td><td class="py-2 px-2 text-right font-black text-fuchsia-700">' + r.drops + '</td><td class="py-2 px-2 text-right font-bold text-rose-700">' + r.runsLeaked + '</td><td class="py-2 px-2 text-slate-500">' + Object.keys(r.matches).join(", ") + '</td></tr>';
+              }).join("") : '<tr><td colspan="5" class="py-4 text-center text-slate-400 italic">No fielding exceptions logged yet.</td></tr>') +
+            '</tbody></table></div>' +
+          '</div>' +
+          '<div class="cric-card p-5 space-y-3">' +
+            '<h3 class="text-sm font-black text-navy-900">🏟️ Match-Wise Misfield Summary</h3>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50 text-slate-500 border-b"><tr><th class="py-2 px-2">Match</th><th class="py-2 px-2 text-right">Misfields</th><th class="py-2 px-2 text-right">Catch Drops</th><th class="py-2 px-2 text-right">Runs Leaked</th></tr></thead><tbody>' +
+              (matchRows.length ? matchRows.map(function (m) {
+                return '<tr class="border-b border-slate-100"><td class="py-2 px-2 font-black text-navy-900">' + m.matchId + '</td><td class="py-2 px-2 text-right font-bold text-cyan-700">' + m.misfields + '</td><td class="py-2 px-2 text-right font-black text-fuchsia-700">' + m.drops + '</td><td class="py-2 px-2 text-right font-bold text-rose-700">' + m.runsLeaked + '</td></tr>';
+              }).join("") : '<tr><td colspan="4" class="py-4 text-center text-slate-400 italic">No match-wise records yet.</td></tr>') +
+            '</tbody></table></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="cric-card p-5 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-black text-navy-900">📋 Ball-to-Ball Exception Log (' + filtered.length + ')</h3>' +
+          '<div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">' +
+            (filtered.length ? filtered.slice().reverse().map(function (e) {
+              return '<div class="py-2.5 flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<span class="px-2 py-0.5 rounded bg-navy-900 text-white font-black">' + e.matchId + ' • ' + e.overBall + '</span>' +
+                  '<span class="px-2 py-0.5 rounded font-black ' + (e.type === "catch_drop" ? "bg-fuchsia-100 text-fuchsia-800" : "bg-cyan-100 text-cyan-800") + '">' + (e.type === "catch_drop" ? "🧤 CATCH DROP" : "💨 MISFIELD") + '</span>' +
+                  '<span class="font-bold text-navy-900">' + e.playerName + '</span>' +
+                  (e.batterName ? '<span class="text-slate-500">(Batter: ' + e.batterName + ')</span>' : '') +
+                  '<span class="text-rose-700 font-bold">+' + e.extraRuns + ' runs</span>' +
+                  (e.note ? '<span class="text-slate-600">• ' + e.note + '</span>' : '') +
+                '</div>' +
+                '<button type="button" onclick="window.deleteFieldingEvent(\'' + e.id + '\')" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold cursor-pointer">✕</button>' +
+              '</div>';
+            }).join("") : '<div class="py-4 text-center text-slate-400 italic">No deliveries match this filter.</div>') +
+          '</div>' +
+        '</div>';
+    };
+  })();
+
   </script>
 </body>
 </html>
