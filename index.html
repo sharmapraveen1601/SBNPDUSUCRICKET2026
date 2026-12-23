@@ -1312,17 +1312,59 @@
       };
     }
 
+    function getTeamSquadPlayersList(teamObj) {
+      if (!teamObj) return [];
+      var tid = teamObj.id;
+      var details = publicState && publicState.squadDetails && publicState.squadDetails[tid];
+      var names = [];
+      if (details && Array.isArray(details.xi)) {
+        for (var i = 0; i < details.xi.length; i++) {
+          var item = details.xi[i];
+          var rawName = typeof item === "string" ? item : (item && item.name ? item.name : "");
+          var clean = String(rawName || "").replace(/\s*\((C|WK)\)/gi, "").trim();
+          if (clean) {
+            if (i === details.captainIdx) clean += " (C)";
+            if (i === details.wkIdx) clean += " (WK)";
+            names.push(clean);
+          }
+        }
+        if (Array.isArray(details.subs)) {
+          details.subs.forEach(function (s) {
+            var sName = typeof s === "string" ? s : (s && s.name ? s.name : "");
+            sName = String(sName || "").trim();
+            if (sName) names.push(sName);
+          });
+        }
+        if (names.length > 0) return names.slice(0, 15);
+      }
+      var sq = publicState && publicState.squads && publicState.squads[tid];
+      if (Array.isArray(sq) && sq.length > 0) {
+        return sq.slice(0, 15);
+      }
+      return [];
+    }
+
     function getMatchPlayingXI(matchId, side) {
       var st = publicState.matches[matchId];
       var teams = resolveMatchTeams(matchId);
       var teamObj = side === "A" ? teams.teamA : teams.teamB;
+      var squadPlayers = getTeamSquadPlayersList(teamObj);
+      var hasCustomSquad = squadPlayers.some(function (p) {
+        return !/^Player\s+\d+(\s*\((C|WK)\))?$/i.test(String(p || "").trim());
+      });
+
+      if (hasCustomSquad) {
+        return squadPlayers.slice(0, 11);
+      }
       if (st && st.playingXI && Array.isArray(st.playingXI[side]) && st.playingXI[side].length > 0) {
-        return st.playingXI[side].slice(0, 11);
+        var xi = st.playingXI[side].slice(0, 11);
+        var hasCustomXI = xi.some(function (p) {
+          return !/^Player\s+\d+(\s*\((C|WK)\))?$/i.test(String(p || "").trim());
+        });
+        if (hasCustomXI) return xi;
       }
-      if (teamObj && publicState.squads[teamObj.id]) {
-        return publicState.squads[teamObj.id].slice(0, 11);
-      }
-      return [];
+      if (squadPlayers.length > 0) return squadPlayers.slice(0, 11);
+      return st && st.playingXI && Array.isArray(st.playingXI[side]) ? st.playingXI[side].slice(0, 11) : [];
     }
 
     function ensureMatchPlayingXISnapshot(matchId, forceRefresh) {
@@ -3132,8 +3174,23 @@
       if (!isScorer()) return;
       readSquadDOM(tid);
       syncSquadNamesArray(tid);
+      var updatedList = (publicState.squads[tid] || []).slice(0, 11);
+      MATCH_DEFINITIONS.forEach(function (def) {
+        var resolved = resolveMatchTeams(def.id);
+        var mState = publicState.matches[def.id];
+        if (!mState) return;
+        if (!mState.playingXI) mState.playingXI = { A: [], B: [], lockedAt: null };
+        if (resolved.teamA && Number(resolved.teamA.id) === Number(tid)) {
+          mState.playingXI.A = updatedList.slice();
+          mState.playingXI.lockedAt = new Date().toISOString();
+        }
+        if (resolved.teamB && Number(resolved.teamB.id) === Number(tid)) {
+          mState.playingXI.B = updatedList.slice();
+          mState.playingXI.lockedAt = new Date().toISOString();
+        }
+      });
       persistPublicState().then(function () {
-        showToast("Playing XI & Squad saved & synced!");
+        showToast("Playing XI & Squad saved & synced to match scorecards!");
         window.renderSquadsView();
       });
     };
