@@ -237,6 +237,7 @@
 
       <!-- TAB 1: CRICBUZZ-STYLE LIVE MATCH CENTER -->
       <section id="view-live" class="space-y-5">
+        <div id="tournament-finish-banner" class="hidden"></div>
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -425,7 +426,7 @@
           <button type="button" id="mode-btn-ball" onclick="window.switchModalScoringMode('ball')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-navy-900 cursor-pointer">
             🔴 Live Ball-by-Ball Scorer
           </button>
-          <button type="button" id="mode-btn-superover" onclick="window.switchModalScoringMode('superover')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-amber-800 cursor-pointer">
+          <button type="button" id="mode-btn-superover" onclick="window.switchModalScoringMode('superover')" class="hidden px-3.5 py-1.5 rounded-lg text-xs font-extrabold text-slate-400 hover:text-amber-800 cursor-pointer">
             ⚡ Super Over (Tie)
           </button>
         </div>
@@ -1449,7 +1450,7 @@
         if (lastSo && (hasInningsStarted(lastSo.innings1) || hasInningsStarted(lastSo.innings2))) {
           return "⚡ SUPER OVER LIVE • " + getSuperOverScoreBadgeText(lastSo, teams);
         }
-        return st.resultNote || ("⚡ Match Tied (" + (st.innings1 ? st.innings1.runs : 0) + " each) — Super Over Required");
+        return st.resultNote || ("⚡ Match Tied (" + (st.innings1 ? st.innings1.runs : 0) + " each) — Match Tied");
       }
       if (st.status === "live") {
         if (st.tossWinner) {
@@ -2123,7 +2124,75 @@
       renderLiveCenter();
     };
 
+    
+    function getTournamentChampionInfo() {
+      var m18Def = getMatchDef("M18");
+      var m18State = publicState && publicState.matches ? publicState.matches["M18"] : null;
+      var completedCount = 0;
+
+      for (var i = 0; i < MATCH_DEFINITIONS.length; i++) {
+        var m = publicState.matches[MATCH_DEFINITIONS[i].id];
+        if (m && (m.winner || m.status === "both_absent")) completedCount++;
+      }
+
+      var isFinished = Boolean(m18State && (m18State.winner || m18State.status === "completed" || m18State.status === "walkover"));
+      if (!isFinished) {
+        return { finished: false, completedCount: completedCount, totalMatches: MATCH_DEFINITIONS.length };
+      }
+
+      var teams = resolveMatchTeams("M18");
+      var winnerId = m18State.winner ? Number(m18State.winner) : null;
+      var champion = winnerId ? getTeamById(winnerId) : null;
+      var runnerUp = null;
+      if (winnerId && teams.teamA && teams.teamB) {
+        runnerUp = Number(teams.teamA.id) === winnerId ? teams.teamB : teams.teamA;
+      }
+
+      var potList = typeof computeSharedPlayerICCList === "function" ? computeSharedPlayerICCList() : [];
+      var pot = potList.length && (potList[0].runs > 0 || potList[0].wickets > 0) ? potList[0] : null;
+
+      return {
+        finished: true,
+        completedCount: completedCount,
+        totalMatches: MATCH_DEFINITIONS.length,
+        championName: champion ? champion.name : (m18State.resultNote || "Champion Confirmed"),
+        runnerUpName: runnerUp ? runnerUp.name : "",
+        resultNote: m18State.resultNote || getMatchResultSummary(m18Def, m18State, teams),
+        pom: m18State.pom || (pot ? (pot.name + " (" + pot.team + ")") : "")
+      };
+    }
+
+    function renderTournamentFinishBanner() {
+      var el = document.getElementById("tournament-finish-banner");
+      if (!el) return;
+      var info = getTournamentChampionInfo();
+
+      if (!info.finished) {
+        el.className = "hidden";
+        el.innerHTML = "";
+        return;
+      }
+
+      el.className = "cric-hero-grad text-white rounded-2xl border-2 border-amber-400/70 p-4 sm:p-5 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4";
+      el.innerHTML =
+        '<div class="space-y-1">' +
+          '<div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-400 text-navy-950 text-[11px] font-black uppercase tracking-wider">' +
+            '<span>🏆 Tournament Finished</span><span>•</span><span>' + info.completedCount + '/' + info.totalMatches + ' Matches</span>' +
+          '</div>' +
+          '<h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">Champion: ' + escapeHtml(info.championName) + '</h2>' +
+          '<p class="text-xs sm:text-sm text-amber-100 font-semibold">' + escapeHtml(info.resultNote) +
+            (info.runnerUpName ? ' • Runner-Up: <strong class="text-white">' + escapeHtml(info.runnerUpName) + '</strong>' : '') +
+          '</p>' +
+          (info.pom ? '<p class="text-xs text-emerald-300 font-bold">🏅 Player of the Tournament / Final: ' + escapeHtml(info.pom) + '</p>' : '') +
+        '</div>' +
+        '<div class="flex flex-wrap gap-2 shrink-0">' +
+          '<button type="button" onclick="window.selectHeroMatch(\'M18\'); window.openMatchResultPopup(\'M18\');" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-navy-950 text-xs font-black cursor-pointer">View Final Scorecard</button>' +
+          '<button type="button" onclick="window.switchTab(\'stats\');" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold border border-white/20 cursor-pointer">Full Stats</button>' +
+        '</div>';
+    }
+
     function renderLiveCenter() {
+      renderTournamentFinishBanner();
       var strip = document.getElementById("live-match-strip");
       if (!strip) return;
 
@@ -2236,7 +2305,7 @@
             : (isLockedHero && !isAdmin()
                 ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-slate-700/80 text-slate-300 border border-slate-500 text-xs font-bold cursor-not-allowed">🔒 Completed (Admin Only)</button>'
                 : st.status === "tied"
-                  ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-black shadow-sm cursor-pointer">⚡ Score Super Over (Ball-by-Ball)</button>'
+                  ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 text-xs font-black shadow-sm cursor-pointer">⚡ Score Super Over (Ball-by-Ball)</button>'
                   : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl ' + (isLockedHero ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white text-xs font-extrabold shadow-sm cursor-pointer">' + (isLockedHero ? '👑 Admin Edit Result / Scorecard' : '✏️ Update Score / Ball-by-Ball') + '</button>'))
         : '';
 
@@ -2264,7 +2333,7 @@
               '<div class="text-sm sm:text-base font-black text-white leading-snug">' + escapeHtml(resultSummaryText) + '</div>' +
             '</div>' +
           '</div>' +
-          (isScorer() ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-white text-navy-900 hover:bg-amber-100 text-xs font-black shadow-sm cursor-pointer shrink-0">⚡ Open Super Over Scorer</button>' : '') +
+          (isScorer() ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3.5 py-2 rounded-xl bg-white text-navy-900 hover:bg-amber-100 text-xs font-black shadow-sm cursor-pointer shrink-0">⚡ Open Super Over Scorer</button>' : '') +
         '</div>'
       ) : "");
 
@@ -2669,8 +2738,9 @@
           var bowlTeam = inn.bowlSide === "A" ? teams.shortA : teams.shortB;
           inn.batting.forEach(function (b) {
             if (!b.name) return;
-            var key = b.name + "|" + batTeam;
-            if (!batters[key]) batters[key] = { name: b.name, team: batTeam, runs: 0, balls: 0, fours: 0, sixes: 0 };
+            var cleanBatName = String(b.name).replace(/\s*\((C|WK)\)/gi, "").replace(/\s+/g, " ").trim();
+            var key = cleanBatName.toLowerCase() + "|" + String(batTeam).toLowerCase();
+            if (!batters[key]) batters[key] = { name: cleanBatName, team: batTeam, runs: 0, balls: 0, fours: 0, sixes: 0 };
             batters[key].runs += Number(b.runs) || 0;
             batters[key].balls += Number(b.balls) || 0;
             batters[key].fours += Number(b.fours) || 0;
@@ -2678,8 +2748,9 @@
           });
           inn.bowling.forEach(function (bw) {
             if (!bw.name) return;
-            var bKey = bw.name + "|" + bowlTeam;
-            if (!bowlers[bKey]) bowlers[bKey] = { name: bw.name, team: bowlTeam, wickets: 0, runs: 0, balls: 0 };
+            var cleanBowlName = String(bw.name).replace(/\s*\((C|WK)\)/gi, "").replace(/\s+/g, " ").trim();
+            var bKey = cleanBowlName.toLowerCase() + "|" + String(bowlTeam).toLowerCase();
+            if (!bowlers[bKey]) bowlers[bKey] = { name: cleanBowlName, team: bowlTeam, wickets: 0, runs: 0, balls: 0 };
             bowlers[bKey].wickets += Number(bw.wickets) || 0;
             bowlers[bKey].runs += Number(bw.runs) || 0;
             bowlers[bKey].balls += oversStringToBalls(bw.overs);
@@ -2707,9 +2778,9 @@
 
           (inn.batting || []).forEach(function (b) {
             if (!b || !b.name) return;
-            var nm = String(b.name).trim();
+            var nm = String(b.name).replace(/\s*\((C|WK)\)/gi, "").replace(/\s+/g, " ").trim();
             var teamName = batTeam ? batTeam.name : "-";
-            var k = nm + "|" + teamName;
+            var k = nm.toLowerCase() + "|" + String(teamName).toLowerCase();
             if (!map[k]) map[k] = { name: nm, team: teamName, runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
             var r = Number(b.runs) || 0, bl = Number(b.balls) || 0, f4 = Number(b.fours) || 0, s6 = Number(b.sixes) || 0;
             map[k].runs += r; map[k].balls += bl; map[k].fours += f4; map[k].sixes += s6;
@@ -2720,9 +2791,9 @@
 
           (inn.bowling || []).forEach(function (bw) {
             if (!bw || !bw.name) return;
-            var nm = String(bw.name).trim();
+            var nm = String(bw.name).replace(/\s*\((C|WK)\)/gi, "").replace(/\s+/g, " ").trim();
             var teamName = bowlTeam ? bowlTeam.name : "-";
-            var k = nm + "|" + teamName;
+            var k = nm.toLowerCase() + "|" + String(teamName).toLowerCase();
             if (!map[k]) map[k] = { name: nm, team: teamName, runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
             var w = Number(bw.wickets) || 0, br = Number(bw.runs) || 0, bb = oversStringToBalls(bw.overs);
             map[k].wickets += w; map[k].bowlRuns += br; map[k].bowlBalls += bb;
@@ -2833,7 +2904,7 @@
                           : (isMatchLockedForScorer(st) && !isAdmin()
                               ? '<span class="font-bold text-slate-400" title="Completed — Admin Only">🔒 Locked</span>'
                               : st.status === "tied"
-                                ? '<button type="button" onclick="window.openSuperOverModal(\'' + mid + '\')" class="font-extrabold text-amber-700 hover:underline cursor-pointer">⚡ Super Over</button>'
+                                ? '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold text-amber-700 hover:underline cursor-pointer">⚡ Super Over</button>'
                                 : '<button type="button" onclick="window.openMatchModal(\'' + mid + '\')" class="font-extrabold ' + (isMatchLockedForScorer(st) ? 'text-emerald-700' : 'text-navy-900') + ' hover:underline cursor-pointer">' + (isMatchLockedForScorer(st) ? 'Admin Edit' : 'Score') + '</button>')) +
                       '</div>'
                     : '<button type="button" onclick="window.selectHeroMatch(\'' + mid + '\'); window.switchTab(\'live\');" class="font-bold text-saffron-600 hover:underline cursor-pointer shrink-0">View</button>') +
@@ -3041,7 +3112,7 @@
                     : (isMatchLockedForScorer(st) && !isAdmin()
                         ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-500 font-bold cursor-not-allowed">🔒 Admin Only</button>'
                         : st.status === "tied"
-                          ? '<button type="button" onclick="window.openSuperOverModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">⚡ Super Over</button>'
+                          ? '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-navy-950 font-black cursor-pointer">⚡ Super Over</button>'
                           : '<button type="button" onclick="window.openMatchModal(\'' + def.id + '\')" class="px-3 py-1.5 rounded-lg ' + (isMatchLockedForScorer(st) ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-saffron-500 hover:bg-saffron-600') + ' text-white font-extrabold cursor-pointer">' + (isMatchLockedForScorer(st) ? '👑 Admin Edit' : 'Update Match') + '</button>'))
                 : '') +
             '</div>' +
@@ -3412,42 +3483,7 @@
       if (leaderboardCards.length) {
         statsParts.push('<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' + leaderboardCards.join("") + '</div>');
       }
-      var pot = (function () {
-        var map = {};
-        MATCH_DEFINITIONS.forEach(function (def) {
-          var st = publicState.matches[def.id];
-          var teams = resolveMatchTeams(def.id);
-          var winId = st && st.winner ? Number(st.winner) : null;
-          [st.innings1, st.innings2].forEach(function (rawInn, idx) {
-            var inn = normalizeInnings(rawInn, idx === 0 ? "A" : "B", idx === 0 ? "B" : "A");
-            var batTeam = inn.batSide === "A" ? teams.teamA : teams.teamB;
-            var bowlTeam = inn.bowlSide === "A" ? teams.teamA : teams.teamB;
-            var batWin = winId && batTeam && Number(batTeam.id) === winId;
-            var bowlWin = winId && bowlTeam && Number(bowlTeam.id) === winId;
-            (inn.batting || []).forEach(function (b) {
-              if (!b || !b.name) return;
-              var k = b.name + "|" + (batTeam ? batTeam.name : "");
-              if (!map[k]) map[k] = { name: b.name, team: batTeam ? batTeam.name : "", runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
-              var r = Number(b.runs) || 0, bl = Number(b.balls) || 0, f4 = Number(b.fours) || 0, s6 = Number(b.sixes) || 0;
-              map[k].runs += r; map[k].balls += bl; map[k].fours += f4; map[k].sixes += s6;
-              var p = r + f4 * 1.5 + s6 * 3 + (r >= 50 ? 12 : 0) + (bl >= 10 && (r / bl) >= 1.5 ? 10 : 0);
-              if (batWin) p *= 1.2;
-              map[k].pts += p;
-            });
-            (inn.bowling || []).forEach(function (bw) {
-              if (!bw || !bw.name) return;
-              var k = bw.name + "|" + (bowlTeam ? bowlTeam.name : "");
-              if (!map[k]) map[k] = { name: bw.name, team: bowlTeam ? bowlTeam.name : "", runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
-              var w = Number(bw.wickets) || 0, br = Number(bw.runs) || 0, bb = oversStringToBalls(bw.overs);
-              map[k].wickets += w; map[k].bowlRuns += br; map[k].bowlBalls += bb;
-              var p = w * 24 + (w >= 3 ? 10 : 0) + (bb >= 6 && (br / bb) * 6 <= 5.5 ? 8 : 0);
-              if (bowlWin) p *= 1.2;
-              map[k].pts += p;
-            });
-          });
-        });
-        return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.pts - a.pts; });
-      })();
+      var pot = computeSharedPlayerICCList();
 
       if (pot.length && (pot[0].runs > 0 || pot[0].wickets > 0)) {
         var topPot = pot[0];
@@ -3748,7 +3784,8 @@
     // =========================================================================
     // 8. DUAL-MODE MATCH MODAL (MANUAL DEFAULT + 20-STEP REVISION UNDO)
     // =========================================================================
-    function canAccessSuperOverMode(st) {
+    function canAccessSuperOverMode(st) { return false; // Super Over disabled
+      
       if (!st) return false;
       if (isAdmin()) return true;
       if (st.status === "tied") return true;
@@ -4150,7 +4187,7 @@
               '<select id="man-status" onchange="window.onManualScoreInput(window.__activeManualInningsNum || 1, false)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">' +
                 '<option value="upcoming"' + (st.status === "upcoming" ? ' selected' : '') + '>Upcoming</option>' +
                 '<option value="live"' + (st.status === "live" ? ' selected' : '') + '>Live In Progress</option>' +
-                '<option value="tied"' + (st.status === "tied" ? ' selected' : '') + '>Tied (Super Over Required)</option>' +
+                '<option value="tied"' + (st.status === "tied" ? ' selected' : '') + '>Tied / Drawn</option>' +
                 '<option value="completed"' + (st.status === "completed" ? ' selected' : '') + '>Completed (Normal)</option>' +
                 '<option value="walkover"' + (st.status === "walkover" ? ' selected' : '') + '>Walkover (Team Absent)</option>' +
                 '<option value="both_absent"' + (st.status === "both_absent" ? ' selected' : '') + '>Both Teams Absent</option>' +
@@ -5399,7 +5436,7 @@
               autoNote = "Match Tied (" + inn1.runs + " each) • Super Over" + (lastSo.num > 1 ? " #" + lastSo.num : "") + " In Progress";
             }
           } else {
-            autoNote = "Match Tied (" + inn1.runs + " each) — Super Over Required";
+            autoNote = "Match Tied (" + inn1.runs + " each) — Match Tied";
           }
         }
       }
@@ -5646,7 +5683,7 @@
           '<div class="bg-gradient-to-r from-amber-500 via-orange-600 to-navy-950 text-white px-5 py-4 flex items-center justify-between">' +
             '<div>' +
               '<span class="text-[11px] font-black uppercase tracking-wider text-amber-100">⚡ MATCH ' + om.matchNum + ' • SCORES EQUAL</span>' +
-              '<h3 class="text-base sm:text-lg font-black mt-0.5">' + (om.soTied ? ('Super Over #' + (om.nextSoNum - 1) + ' Also Tied!') : 'Match Tied — Super Over Required!') + '</h3>' +
+              '<h3 class="text-base sm:text-lg font-black mt-0.5">' + (om.soTied ? ('Super Over #' + (om.nextSoNum - 1) + ' Also Tied!') : 'Match Tied — Match Tied!') + '</h3>' +
             '</div>' +
             '<button type="button" onclick="window.closeMatchOutcomeModal(false)" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 font-bold cursor-pointer">✕</button>' +
           '</div>' +
@@ -5661,7 +5698,7 @@
             '<p class="text-slate-600 leading-relaxed">Per ICC rules, the team that batted <strong>2nd</strong> bats <strong>first</strong> in Super Over #1 (1 Over / 6 legal balls or 2 wickets per side). Super Over stats remain separate from regular tournament leaderboards.</p>' +
             '<div class="flex flex-wrap justify-end gap-2 pt-1">' +
               '<button type="button" onclick="window.closeMatchOutcomeModal(false)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Keep Scoring / Edit</button>' +
-              '<button type="button" onclick="window.startSuperOverFromPopup()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black shadow-sm cursor-pointer">⚡ Start Super Over' + (om.nextSoNum > 1 ? ' #' + om.nextSoNum : '') + ' (Ball-by-Ball)</button>' +
+              '<button type="button" onclick="window.startSuperOverFromPopup()" class="hidden px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-navy-950 font-black shadow-sm cursor-pointer">⚡ Start Super Over' + (om.nextSoNum > 1 ? ' #' + om.nextSoNum : '') + ' (Ball-by-Ball)</button>' +
             '</div>' +
           '</div>';
         modalEl.classList.remove("hidden");
