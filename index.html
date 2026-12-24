@@ -1055,7 +1055,8 @@
           bracket: true,
           schedule: true,
           squads: true,
-          stats: true
+          stats: true,
+          fielding: true
         },
         liveSubTabs: {
           live: true,
@@ -1100,7 +1101,7 @@
     }
 
     function getFirstAllowedPublicTab() {
-      var order = ["live", "bracket", "schedule", "squads", "stats"];
+      var order = ["live", "bracket", "schedule", "squads", "stats", "fielding"];
       var vis = getPublicVisibility();
       for (var i = 0; i < order.length; i++) {
         if (vis.tabs[order[i]] !== false) return order[i];
@@ -1569,7 +1570,7 @@
         if (window.closeMatchModal) window.closeMatchModal();
       }
       var vis = getPublicVisibility();
-      ["live", "bracket", "schedule", "squads", "stats"].forEach(function (t) {
+      ["live", "bracket", "schedule", "squads", "stats", "fielding"].forEach(function (t) {
         var btnEl = document.getElementById("tab-" + t);
         if (!btnEl) return;
         if (isScorer() || vis.tabs[t] !== false) btnEl.classList.remove("hidden");
@@ -8327,7 +8328,22 @@
     function startApp() {
       try {
         bindNavTabs();
-        initBackend();
+        window.publicState = publicState;
+    window.getPublicVisibility = getPublicVisibility;
+    window.createDefaultPublicVisibility = createDefaultPublicVisibility;
+    window.normalizePublicVisibility = normalizePublicVisibility;
+    window.persistPublicState = persistPublicState;
+    window.applyRoleUI = applyRoleUI;
+    window.renderAll = renderAll;
+    window.showToast = showToast;
+    window.savePublicViewVisibility = function (nextVis) {
+      publicState.publicVisibility = normalizePublicVisibility(nextVis);
+      window.publicState = publicState;
+      persistPublicState();
+      applyRoleUI();
+      showToast("Public View visibility settings saved!");
+    };
+    initBackend();
       } catch (err) {
         console.error("Startup error:", err);
         showToast("Startup error: " + (err && err.message ? err.message : err), "error");
@@ -9955,16 +9971,67 @@
       });
     }
 
-    function ensurePublicViewModalContent() {
-      var body = document.getElementById("public-view-modal-body");
-      if (!body) return;
-      if (body.children.length > 0 && body.querySelector("#pub-vis-player-comp")) return;
-
-      var vis = (typeof getPublicVisibility === "function") ? getPublicVisibility() : {
-        tabs: { live: true, bracket: true, schedule: true, squads: true, stats: true },
+    function fallbackDefaultVisibility() {
+      return {
+        tabs: { live: true, bracket: true, schedule: true, squads: true, stats: true, fielding: true },
         liveSubTabs: { live: true, scorecard: true, overs: true, xi: true },
         statsCards: { summary: true, orangeCap: true, purpleCap: true, teamTotals: true, boundaries: true, playerComparison: true }
       };
+    }
+    function safeDefaultVisibility() {
+      return (typeof window.createDefaultPublicVisibility === "function") ? window.createDefaultPublicVisibility() : fallbackDefaultVisibility();
+    }
+    function safeNormalizeVisibility(raw) {
+      if (typeof window.normalizePublicVisibility === "function") return window.normalizePublicVisibility(raw);
+      var def = fallbackDefaultVisibility();
+      if (!raw || typeof raw !== "object") return def;
+      ["tabs", "liveSubTabs", "statsCards"].forEach(function (grp) {
+        if (raw[grp] && typeof raw[grp] === "object") {
+          Object.keys(def[grp]).forEach(function (k) {
+            if (typeof raw[grp][k] === "boolean") def[grp][k] = raw[grp][k];
+          });
+        }
+      });
+      return def;
+    }
+
+    function syncPublicViewCheckboxesFromState() {
+      var body = document.getElementById("public-view-modal-body");
+      if (!body) return;
+      var vis = (typeof getPublicVisibility === "function") ? getPublicVisibility() : safeDefaultVisibility();
+      var map = {
+        "#pv-tab-live": vis.tabs.live !== false,
+        "#pv-tab-bracket": vis.tabs.bracket !== false,
+        "#pv-tab-schedule": vis.tabs.schedule !== false,
+        "#pv-tab-squads": vis.tabs.squads !== false,
+        "#pv-tab-stats": vis.tabs.stats !== false,
+        "#pv-tab-fielding": vis.tabs.fielding !== false,
+        "#pv-sub-live": vis.liveSubTabs.live !== false,
+        "#pv-sub-scorecard": vis.liveSubTabs.scorecard !== false,
+        "#pv-sub-overs": vis.liveSubTabs.overs !== false,
+        "#pv-sub-xi": vis.liveSubTabs.xi !== false,
+        "#pv-st-summary": vis.statsCards.summary !== false,
+        "#pv-st-orange": vis.statsCards.orangeCap !== false,
+        "#pv-st-purple": vis.statsCards.purpleCap !== false,
+        "#pv-st-totals": vis.statsCards.teamTotals !== false,
+        "#pv-st-bounds": vis.statsCards.boundaries !== false,
+        "#pub-vis-player-comp": vis.statsCards.playerComparison !== false
+      };
+      Object.keys(map).forEach(function (sel) {
+        var el = body.querySelector(sel);
+        if (el) el.checked = Boolean(map[sel]);
+      });
+    }
+
+    function ensurePublicViewModalContent() {
+      var body = document.getElementById("public-view-modal-body");
+      if (!body) return;
+      if (body.children.length > 0 && body.querySelector("#pub-vis-player-comp") && body.querySelector("#pv-tab-fielding")) {
+        syncPublicViewCheckboxesFromState();
+        return;
+      }
+
+      var vis = (typeof getPublicVisibility === "function") ? getPublicVisibility() : safeDefaultVisibility();
 
       function chk(id, label, sub, checked) {
         return '<label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-indigo-300">' +
@@ -9983,6 +10050,7 @@
               chk("pv-tab-schedule", "📅 Schedule & Results", "18-match fixture list & filters", vis.tabs.schedule) +
               chk("pv-tab-squads", "👥 Teams & Playing XI", "Team rosters & playing XI viewer", vis.tabs.squads) +
               chk("pv-tab-stats", "📊 Stats & Leaderboards", "Tournament summary & leaderboards", vis.tabs.stats) +
+              chk("pv-tab-fielding", "🧤 Fielding & Drops", "Match-wise & player-wise fielding log", vis.tabs.fielding) +
             '</div>' +
           '</div>' +
           '<div>' +
@@ -10014,13 +10082,14 @@
       var saveBtn = body.querySelector("#pv-save-btn");
       if (saveBtn) {
         saveBtn.addEventListener("click", function () {
-          var next = {
+          var next = safeNormalizeVisibility({
             tabs: {
               live: !!body.querySelector("#pv-tab-live").checked,
               bracket: !!body.querySelector("#pv-tab-bracket").checked,
               schedule: !!body.querySelector("#pv-tab-schedule").checked,
               squads: !!body.querySelector("#pv-tab-squads").checked,
-              stats: !!body.querySelector("#pv-tab-stats").checked
+              stats: !!body.querySelector("#pv-tab-stats").checked,
+              fielding: !!body.querySelector("#pv-tab-fielding").checked
             },
             liveSubTabs: {
               live: !!body.querySelector("#pv-sub-live").checked,
@@ -10036,14 +10105,17 @@
               boundaries: !!body.querySelector("#pv-st-bounds").checked,
               playerComparison: !!body.querySelector("#pub-vis-player-comp").checked
             }
-          };
-          if (typeof publicState !== "undefined") {
-            publicState.publicVisibility = next;
-            if (typeof persistPublicState === "function") persistPublicState();
+          });
+          if (typeof window.savePublicViewVisibility === "function") {
+            window.savePublicViewVisibility(next);
+          } else if (window.publicState) {
+            window.publicState.publicVisibility = next;
+            if (typeof window.persistPublicState === "function") window.persistPublicState();
+            if (typeof window.applyRoleUI === "function") window.applyRoleUI();
+            else if (typeof window.renderAll === "function") window.renderAll();
+            if (typeof window.showToast === "function") window.showToast("Public View visibility settings saved!");
           }
           if (typeof window.closePublicViewModal === "function") window.closePublicViewModal();
-          if (typeof renderAll === "function") renderAll();
-          if (typeof showToast === "function") showToast("Public View visibility settings saved!");
         });
       }
     }
