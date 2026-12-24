@@ -496,6 +496,8 @@
             <option value="venue_duty">Venue-Wise &amp; Day-Wise Ground Duty Schedule</option>
             <option value="awards">Player of the Match &amp; Awards Summary</option>
             <option value="selection_trial">University Selection Trial Shortlist (24 Dec)</option>
+            <option value="player_comparison">All Players Comparison (ICC Metrics &amp; Graphs)</option>
+            <option value="graphical_summary">Tournament Graphical Summary (Charts &amp; Visuals)</option>
             <option value="complete">Complete Tournament Report (Excludes All Fees)</option>
           </select>
         </div>
@@ -1066,7 +1068,8 @@
           orangeCap: true,
           purpleCap: true,
           teamTotals: true,
-          boundaries: true
+          boundaries: true,
+          playerComparison: true
         }
       };
     }
@@ -2687,6 +2690,59 @@
       return { topBat: topBat, topBowl: topBowl };
     }
 
+    function computeSharedPlayerICCList() {
+      var map = {};
+      MATCH_DEFINITIONS.forEach(function (def) {
+        var st = publicState.matches[def.id];
+        if (!st) return;
+        var teams = resolveMatchTeams(def.id);
+        var winId = st.winner ? Number(st.winner) : null;
+        [st.innings1, st.innings2].forEach(function (rawInn, idx) {
+          var inn = normalizeInnings(rawInn, idx === 0 ? "A" : "B", idx === 0 ? "B" : "A");
+          var batTeam = inn.batSide === "A" ? teams.teamA : teams.teamB;
+          var bowlTeam = inn.bowlSide === "A" ? teams.teamA : teams.teamB;
+          var batWin = Boolean(winId && batTeam && Number(batTeam.id) === winId);
+          var bowlWin = Boolean(winId && bowlTeam && Number(bowlTeam.id) === winId);
+
+          (inn.batting || []).forEach(function (b) {
+            if (!b || !b.name) return;
+            var nm = String(b.name).trim();
+            var teamName = batTeam ? batTeam.name : "-";
+            var k = nm + "|" + teamName;
+            if (!map[k]) map[k] = { name: nm, team: teamName, runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
+            var r = Number(b.runs) || 0, bl = Number(b.balls) || 0, f4 = Number(b.fours) || 0, s6 = Number(b.sixes) || 0;
+            map[k].runs += r; map[k].balls += bl; map[k].fours += f4; map[k].sixes += s6;
+            var p = r + f4 * 1.5 + s6 * 3 + (r >= 50 ? 12 : 0) + (bl >= 10 && r / bl >= 1.5 ? 10 : 0);
+            if (batWin) p *= 1.2;
+            map[k].pts += p;
+          });
+
+          (inn.bowling || []).forEach(function (bw) {
+            if (!bw || !bw.name) return;
+            var nm = String(bw.name).trim();
+            var teamName = bowlTeam ? bowlTeam.name : "-";
+            var k = nm + "|" + teamName;
+            if (!map[k]) map[k] = { name: nm, team: teamName, runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
+            var w = Number(bw.wickets) || 0, br = Number(bw.runs) || 0, bb = oversStringToBalls(bw.overs);
+            map[k].wickets += w; map[k].bowlRuns += br; map[k].bowlBalls += bb;
+            var p = w * 24 + (w >= 3 ? 10 : 0) + (bb >= 6 && (br / bb) * 6 <= 5.5 ? 8 : 0);
+            if (bowlWin) p *= 1.2;
+            map[k].pts += p;
+          });
+        });
+      });
+
+      return Object.keys(map).map(function (k) {
+        var x = map[k];
+        x.sr = x.balls > 0 ? ((x.runs / x.balls) * 100).toFixed(1) : "0.0";
+        x.econ = x.bowlBalls > 0 ? ((x.bowlRuns / x.bowlBalls) * 6).toFixed(2) : "—";
+        x.overs = formatBallsToOvers(x.bowlBalls);
+        return x;
+      }).sort(function (a, b) { return b.pts - a.pts || b.runs - a.runs || b.wickets - a.wickets; });
+    }
+    window.computeSharedPlayerICCList = computeSharedPlayerICCList;
+
+
     function renderSidebarWidgets() {
       var capsEl = document.getElementById("sidebar-caps-card");
       var koEl = document.getElementById("sidebar-knockout-card");
@@ -3189,10 +3245,13 @@
           mState.playingXI.lockedAt = new Date().toISOString();
         }
       });
-      persistPublicState().then(function () {
-        showToast("Playing XI & Squad saved & synced to match scorecards!");
-        window.renderSquadsView();
-      });
+      publicState.updatedAt = new Date().toISOString();
+      safeStorageSet(LOCAL_PUBLIC_KEY, JSON.stringify(publicState));
+      showToast("Playing XI & Squad saved immediately!");
+      window.renderSquadsView();
+      if (firebaseActive && fbDb && isScorer()) {
+        fbDb.collection("tournaments").doc("pdusu_2026_public").set(publicState).catch(function () {});
+      }
     };
 
     function renderStatsView() {
@@ -3352,6 +3411,81 @@
       if (leaderboardCards.length) {
         statsParts.push('<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' + leaderboardCards.join("") + '</div>');
       }
+      var pot = (function () {
+        var map = {};
+        MATCH_DEFINITIONS.forEach(function (def) {
+          var st = publicState.matches[def.id];
+          var teams = resolveMatchTeams(def.id);
+          var winId = st && st.winner ? Number(st.winner) : null;
+          [st.innings1, st.innings2].forEach(function (rawInn, idx) {
+            var inn = normalizeInnings(rawInn, idx === 0 ? "A" : "B", idx === 0 ? "B" : "A");
+            var batTeam = inn.batSide === "A" ? teams.teamA : teams.teamB;
+            var bowlTeam = inn.bowlSide === "A" ? teams.teamA : teams.teamB;
+            var batWin = winId && batTeam && Number(batTeam.id) === winId;
+            var bowlWin = winId && bowlTeam && Number(bowlTeam.id) === winId;
+            (inn.batting || []).forEach(function (b) {
+              if (!b || !b.name) return;
+              var k = b.name + "|" + (batTeam ? batTeam.name : "");
+              if (!map[k]) map[k] = { name: b.name, team: batTeam ? batTeam.name : "", runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
+              var r = Number(b.runs) || 0, bl = Number(b.balls) || 0, f4 = Number(b.fours) || 0, s6 = Number(b.sixes) || 0;
+              map[k].runs += r; map[k].balls += bl; map[k].fours += f4; map[k].sixes += s6;
+              var p = r + f4 * 1.5 + s6 * 3 + (r >= 50 ? 12 : 0) + (bl >= 10 && (r / bl) >= 1.5 ? 10 : 0);
+              if (batWin) p *= 1.2;
+              map[k].pts += p;
+            });
+            (inn.bowling || []).forEach(function (bw) {
+              if (!bw || !bw.name) return;
+              var k = bw.name + "|" + (bowlTeam ? bowlTeam.name : "");
+              if (!map[k]) map[k] = { name: bw.name, team: bowlTeam ? bowlTeam.name : "", runs: 0, balls: 0, fours: 0, sixes: 0, wickets: 0, bowlRuns: 0, bowlBalls: 0, pts: 0 };
+              var w = Number(bw.wickets) || 0, br = Number(bw.runs) || 0, bb = oversStringToBalls(bw.overs);
+              map[k].wickets += w; map[k].bowlRuns += br; map[k].bowlBalls += bb;
+              var p = w * 24 + (w >= 3 ? 10 : 0) + (bb >= 6 && (br / bb) * 6 <= 5.5 ? 8 : 0);
+              if (bowlWin) p *= 1.2;
+              map[k].pts += p;
+            });
+          });
+        });
+        return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.pts - a.pts; });
+      })();
+
+      if (pot.length && (pot[0].runs > 0 || pot[0].wickets > 0)) {
+        var topPot = pot[0];
+        statsParts.unshift(
+          '<div class="bg-gradient-to-r from-navy-950 via-navy-900 to-amber-700 text-white rounded-2xl p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+            '<div>' +
+              '<div class="text-[11px] font-black uppercase tracking-widest text-amber-300">🏅 ICC-Style Best Player of the Tournament</div>' +
+              '<div class="text-xl sm:text-2xl font-black mt-0.5">' + escapeHtml(topPot.name) + ' <span class="text-sm font-bold text-amber-200">(' + escapeHtml(topPot.team) + ')</span></div>' +
+              '<div class="text-xs text-slate-200 mt-1">Runs: <strong>' + topPot.runs + '</strong> (' + topPot.balls + 'B, ' + topPot.fours + '×4, ' + topPot.sixes + '×6) • Wickets: <strong>' + topPot.wickets + '</strong> • Impact Index: <strong>' + topPot.pts.toFixed(1) + '</strong></div>' +
+            '</div>' +
+            '<span class="px-3.5 py-2 rounded-xl bg-amber-400 text-navy-950 text-xs font-black shrink-0">Player of the Tournament</span>' +
+          '</div>'
+        );
+      }
+
+      if (isStatsCardAllowedForCurrentRole("playerComparison")) {
+        var allRows = computeSharedPlayerICCList();
+
+        statsParts.push(
+          '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<h3 class="text-sm sm:text-base font-black text-navy-900">📈 All Players Comparison (ICC Metrics)</h3>' +
+                '<p class="text-[11px] text-slate-500">Runs, Balls, Strike Rate, Boundaries, Wickets, Overs, Economy &amp; ICC Impact Index</p>' +
+              '</div>' +
+              (isScorer() ? '<button type="button" onclick="window.openPrintModal(); var s=document.getElementById(\'print-section-select\'); if(s){s.value=\'player_comparison\'; if(window.onPrintSectionChange) window.onPrintSectionChange();}" class="px-3 py-1.5 rounded-xl bg-navy-900 text-white text-xs font-extrabold cursor-pointer">🖨️ Export Report</button>' : '') +
+            '</div>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+              '<thead class="bg-slate-50 text-slate-500 border-b border-slate-200"><tr><th class="py-2 px-2">#</th><th class="py-2 px-2">Player</th><th class="py-2 px-2">College</th><th class="py-2 px-2 text-right">R</th><th class="py-2 px-2 text-right">B</th><th class="py-2 px-2 text-right">SR</th><th class="py-2 px-2 text-right">4s/6s</th><th class="py-2 px-2 text-right">W</th><th class="py-2 px-2 text-right">Ov</th><th class="py-2 px-2 text-right">Econ</th><th class="py-2 px-2 text-right">ICC</th></tr></thead>' +
+              '<tbody class="divide-y divide-slate-100">' +
+                (allRows.length ? allRows.map(function (r, idx) {
+                  return '<tr><td class="py-2 px-2 font-black text-slate-500">' + (idx + 1) + '</td><td class="py-2 px-2 font-bold text-navy-900">' + escapeHtml(r.name) + '</td><td class="py-2 px-2 text-slate-600">' + escapeHtml(r.team) + '</td><td class="py-2 px-2 text-right font-bold">' + r.runs + '</td><td class="py-2 px-2 text-right">' + r.balls + '</td><td class="py-2 px-2 text-right">' + r.sr + '</td><td class="py-2 px-2 text-right">' + r.fours + '/' + r.sixes + '</td><td class="py-2 px-2 text-right font-bold text-purple-700">' + r.wickets + '</td><td class="py-2 px-2 text-right">' + r.overs + '</td><td class="py-2 px-2 text-right">' + r.econ + '</td><td class="py-2 px-2 text-right font-black text-navy-900">' + r.pts.toFixed(1) + '</td></tr>';
+                }).join("") : '<tr><td colspan="11" class="py-4 text-center text-slate-400 italic">No player records available yet.</td></tr>') +
+              '</tbody>' +
+            '</table></div>' +
+          '</div>'
+        );
+      }
+
       dash.innerHTML = statsParts.length
         ? statsParts.join("")
         : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-bold text-slate-500">All Stats &amp; Leaderboard sections are currently hidden for Public View by the Admin.</div>';
@@ -3881,10 +4015,10 @@
               batSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === b.name ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
             '</select></td>' +
             '<td class="p-1.5"><input type="text" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="dismissal" value="' + escapeHtml(b.dismissal || "not out") + '" class="man-bat-inp w-28 px-2 py-1 rounded border border-slate-300 text-xs" /></td>' +
-            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="runs" value="' + (b.runs || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', true)" class="man-bat-inp w-14 px-1.5 py-1 rounded border border-slate-300 text-xs text-right font-bold" /></td>' +
-            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="balls" value="' + (b.balls || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-14 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
-            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="fours" value="' + (b.fours || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-12 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
-            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="sixes" value="' + (b.sixes || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-12 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
+            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="runs" value="' + (b.runs || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', true)" class="man-bat-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center font-bold" /></td>' +
+            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="balls" value="' + (b.balls || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
+            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="fours" value="' + (b.fours || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
+            '<td class="p-1.5"><input type="number" min="0" data-inn="' + innIdx + '" data-bidx="' + rIdx + '" data-field="sixes" value="' + (b.sixes || 0) + '" oninput="window.onManualScoreInput(' + innIdx + ', false)" class="man-bat-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
             '<td class="p-1.5 text-center"><button type="button" onclick="window.removeManualRow(' + innIdx + ',\'bat\',' + rIdx + ')" class="text-rose-600 font-black cursor-pointer">✕</button></td>' +
           '</tr>';
         }).join("");
@@ -3896,10 +4030,10 @@
               (bw.name && bowlSquad.indexOf(bw.name) === -1 ? '<option value="' + escapeHtml(bw.name) + '" selected>' + escapeHtml(bw.name) + '</option>' : '') +
               bowlSquad.map(function (p) { return '<option value="' + escapeHtml(p) + '"' + (p === bw.name ? ' selected' : '') + '>' + escapeHtml(p) + '</option>'; }).join("") +
             '</select></td>' +
-            '<td class="p-1.5"><input type="text" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="overs" value="' + escapeHtml(bw.overs || "0.0") + '" class="man-bowl-inp w-14 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
-            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="maidens" value="' + (bw.maidens || 0) + '" class="man-bowl-inp w-12 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
-            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="runs" value="' + (bw.runs || 0) + '" class="man-bowl-inp w-14 px-1.5 py-1 rounded border border-slate-300 text-xs text-right" /></td>' +
-            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="wickets" value="' + (bw.wickets || 0) + '" class="man-bowl-inp w-12 px-1.5 py-1 rounded border border-slate-300 text-xs text-right font-bold" /></td>' +
+            '<td class="p-1.5"><input type="text" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="overs" value="' + escapeHtml(bw.overs || "0.0") + '" class="man-bowl-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
+            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="maidens" value="' + (bw.maidens || 0) + '" class="man-bowl-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
+            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="runs" value="' + (bw.runs || 0) + '" class="man-bowl-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center" /></td>' +
+            '<td class="p-1.5"><input type="number" data-inn="' + innIdx + '" data-widx="' + wIdx + '" data-field="wickets" value="' + (bw.wickets || 0) + '" class="man-bowl-inp w-full px-1.5 py-1 rounded border border-slate-300 text-xs text-center font-bold" /></td>' +
             '<td class="p-1.5 text-center"><button type="button" onclick="window.removeManualRow(' + innIdx + ',\'bowl\',' + wIdx + ')" class="text-rose-600 font-black cursor-pointer">✕</button></td>' +
           '</tr>';
         }).join("");
@@ -3951,7 +4085,7 @@
             '</div>' +
             '<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">' +
               '<table class="w-full text-left text-xs">' +
-                '<thead class="bg-slate-100 text-slate-600"><tr><th class="p-1.5">Batter</th><th class="p-1.5">Dismissal</th><th class="p-1.5 text-right">R</th><th class="p-1.5 text-right">B</th><th class="p-1.5 text-right">4s</th><th class="p-1.5 text-right">6s</th><th class="p-1.5"></th></tr></thead>' +
+                '<thead class="bg-slate-100 text-slate-600"><tr><th class="p-1.5 text-left">Batter</th><th class="p-1.5 text-left w-32">Dismissal</th><th class="p-1.5 text-center w-16">R</th><th class="p-1.5 text-center w-16">B</th><th class="p-1.5 text-center w-16">4s</th><th class="p-1.5 text-center w-16">6s</th><th class="p-1.5 w-8"></th></tr></thead>' +
                 '<tbody>' + batRows + '</tbody>' +
               '</table>' +
               '<div class="p-2 bg-slate-50 border-t border-slate-100 flex flex-wrap justify-between gap-2">' +
@@ -3961,7 +4095,7 @@
             '</div>' +
             '<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">' +
               '<table class="w-full text-left text-xs">' +
-                '<thead class="bg-slate-100 text-slate-600"><tr><th class="p-1.5">Bowler</th><th class="p-1.5 text-right">O</th><th class="p-1.5 text-right">M</th><th class="p-1.5 text-right">R</th><th class="p-1.5 text-right">W</th><th class="p-1.5"></th></tr></thead>' +
+                '<thead class="bg-slate-100 text-slate-600"><tr><th class="p-1.5 text-left">Bowler</th><th class="p-1.5 text-center w-16">O</th><th class="p-1.5 text-center w-16">M</th><th class="p-1.5 text-center w-16">R</th><th class="p-1.5 text-center w-16">W</th><th class="p-1.5 w-8"></th></tr></thead>' +
                 '<tbody>' + bowlRows + '</tbody>' +
               '</table>' +
               '<div class="p-2 bg-slate-50 border-t border-slate-100">' +
@@ -9526,6 +9660,420 @@
           '</div>' +
         '</div>';
     };
+  })();
+
+
+  // =========================================================================
+  // 16. REPORT-NAMED PDF/PRINT TITLES
+  // =========================================================================
+  (function () {
+    "use strict";
+    var origExecPrint = window.executePrint;
+    window.executePrint = function (mode) {
+      var sel = document.getElementById("print-section-select");
+      var label = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : "Tournament_Report";
+      var cleanTitle = label.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+      var prevTitle = document.title;
+      document.title = cleanTitle + "_PDUSU_2026_27";
+      if (typeof origExecPrint === "function") {
+        origExecPrint(mode);
+      } else if (mode === "print") {
+        window.print();
+      }
+      setTimeout(function () { document.title = prevTitle; }, 1200);
+    };
+  })();
+
+
+  // =========================================================================
+  // 17. ICC ALL-PLAYER COMPARISON REPORT & REPORT-NAMED PDF/PRINT ENGINE
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    function buildReportSlug() {
+      var sel = document.getElementById("print-section-select");
+      var label = (sel && sel.options[sel.selectedIndex]) ? sel.options[sel.selectedIndex].text : "Tournament_Report";
+      return label.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+    }
+
+    function computeAllPlayersICC() {
+      if (typeof window.computeSharedPlayerICCList === "function") {
+        return window.computeSharedPlayerICCList();
+      }
+      return [];
+    }
+
+    function renderBarSvg(title, items, color) {
+      if (!items.length) return "";
+      var maxVal = Math.max.apply(null, items.map(function (x) { return x.val; }).concat([1]));
+      var rows = items.map(function (it, i) {
+        var y = 26 + i * 24;
+        var w = Math.max(4, Math.round((it.val / maxVal) * 260));
+        return '<text x="4" y="' + (y + 13) + '" font-size="11" fill="#0f172a">' + it.label.replace(/</g, "&lt;") + '</text>' +
+               '<rect x="165" y="' + y + '" width="' + w + '" height="16" rx="4" fill="' + color + '" />' +
+               '<text x="' + (172 + w) + '" y="' + (y + 12) + '" font-size="11" font-weight="700" fill="#0f172a">' + it.val + '</text>';
+      }).join("");
+      var h = 34 + items.length * 24;
+      return '<div style="margin:14px 0;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">' +
+             '<div style="font-weight:800;font-size:13px;color:#0b1933;margin-bottom:6px;">' + title + '</div>' +
+             '<svg width="480" height="' + h + '" viewBox="0 0 480 ' + h + '" style="max-width:100%;height:auto;">' + rows + '</svg></div>';
+    }
+
+    function openPlayerComparisonReport(mode) {
+      var list = computeAllPlayersICC();
+      var title = "All_Players_Comparison_ICC_PDUSU_2026_27";
+      var topRuns = list.slice().sort(function (a, b) { return b.runs - a.runs; }).slice(0, 8).filter(function (x) { return x.runs > 0; }).map(function (x) { return { label: x.name, val: x.runs }; });
+      var topWkts = list.slice().sort(function (a, b) { return b.wickets - a.wickets; }).slice(0, 8).filter(function (x) { return x.wickets > 0; }).map(function (x) { return { label: x.name, val: x.wickets }; });
+
+      var tableRows = list.map(function (p, i) {
+        return '<tr><td>' + (i + 1) + '</td><td><strong>' + p.name.replace(/</g, "&lt;") + '</strong></td>' +
+               '<td style="text-align:right">' + p.runs + '</td><td style="text-align:right">' + p.balls + '</td>' +
+               '<td style="text-align:right">' + p.sr + '</td><td style="text-align:right">' + p.fours + '/' + p.sixes + '</td>' +
+               '<td style="text-align:right">' + p.wickets + '</td><td style="text-align:right">' + p.overs + '</td>' +
+               '<td style="text-align:right">' + p.econ + '</td><td style="text-align:right"><strong>' + p.pts.toFixed(1) + '</strong></td></tr>';
+      }).join("") || '<tr><td colspan="10" style="text-align:center;padding:12px;">No player statistics recorded yet.</td></tr>';
+
+      var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title>' +
+        '<style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 4px}p{font-size:12px;color:#475569;margin:0 0 12px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:6px}th{background:#0b1933;color:#fff}</style></head><body>' +
+        '<h1>PDUSU Inter-Collegiate Cricket 2026–27 — All Players Comparison (ICC Metrics)</h1>' +
+        '<p>Generated: ' + new Date().toLocaleString() + ' • Ranked by ICC-Style All-Round Impact Index</p>' +
+        renderBarSvg("Top Run Scorers (Graphical Comparison)", topRuns, "#f97316") +
+        renderBarSvg("Top Wicket Takers (Graphical Comparison)", topWkts, "#7c3aed") +
+        '<table><thead><tr><th>#</th><th>Player</th><th>Runs</th><th>Balls</th><th>SR</th><th>4s/6s</th><th>Wkts</th><th>Overs</th><th>Econ</th><th>ICC Index</th></tr></thead><tbody>' + tableRows + '</tbody></table></body></html>';
+
+      if (mode === "download") {
+        var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = title + ".html";
+        a.click();
+      } else {
+        var win = window.open("", "_blank");
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.document.title = title;
+          setTimeout(function () { win.focus(); win.print(); }, 350);
+        }
+      }
+    }
+
+
+    function openGraphicalSummaryReport(mode) {
+      var stRaw = localStorage.getItem("pdusu_2026_public_v6");
+      var pub = stRaw ? JSON.parse(stRaw) : null;
+      if (!pub || !pub.matches) {
+        alert("No tournament data found yet.");
+        return;
+      }
+      var title = "Tournament_Graphical_Summary_PDUSU_2026_27";
+      var teamRuns = {};
+      var teamWkts = {};
+      var matchStatus = { completed: 0, live: 0, upcoming: 0, walkover: 0 };
+
+      Object.keys(pub.matches).forEach(function (mid) {
+        var m = pub.matches[mid];
+        if (!m) return;
+        if (m.status === "walkover") matchStatus.walkover++;
+        else if (m.status === "completed" || m.winner) matchStatus.completed++;
+        else if (m.status === "live" || m.status === "tied") matchStatus.live++;
+        else matchStatus.upcoming++;
+
+        [m.innings1, m.innings2].forEach(function (inn) {
+          if (!inn) return;
+          var side = inn.batSide || "A";
+          var label = m.id + " (" + side + ")";
+          var r = Number(inn.runs) || 0;
+          var w = Number(inn.wickets) || 0;
+          if (r > 0) teamRuns[label] = r;
+          if (w > 0) teamWkts[label] = w;
+        });
+      });
+
+      var topScores = Object.keys(teamRuns).map(function (k) { return { label: k, val: teamRuns[k] }; })
+        .sort(function (a, b) { return b.val - a.val; }).slice(0, 10);
+
+      var statusBars = [
+        { label: "Completed", val: matchStatus.completed },
+        { label: "Live / Tied", val: matchStatus.live },
+        { label: "Upcoming", val: matchStatus.upcoming },
+        { label: "Walkover", val: matchStatus.walkover }
+      ];
+
+      function svgBar(heading, items, color) {
+        if (!items.length) return '<div style="padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin:12px 0;"><strong>' + heading + '</strong><p style="font-size:12px;color:#64748b;">No data recorded yet.</p></div>';
+        var maxV = Math.max.apply(null, items.map(function (x) { return x.val; }).concat([1]));
+        var rows = items.map(function (it, i) {
+          var y = 24 + i * 26;
+          var w = Math.max(4, Math.round((it.val / maxV) * 280));
+          return '<text x="6" y="' + (y + 14) + '" font-size="11" fill="#0f172a">' + String(it.label).replace(/</g, "&lt;") + '</text>' +
+                 '<rect x="160" y="' + y + '" width="' + w + '" height="18" rx="4" fill="' + color + '" />' +
+                 '<text x="' + (168 + w) + '" y="' + (y + 13) + '" font-size="11" font-weight="700" fill="#0f172a">' + it.val + '</text>';
+        }).join("");
+        var h = 32 + items.length * 26;
+        return '<div style="padding:14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;margin:12px 0;">' +
+               '<div style="font-weight:800;font-size:13px;color:#0b1933;margin-bottom:6px;">' + heading + '</div>' +
+               '<svg width="500" height="' + h + '" viewBox="0 0 500 ' + h + '" style="max-width:100%;height:auto;">' + rows + '</svg></div>';
+      }
+
+      var list = computeAllPlayersICC();
+      var topRuns = list.slice().sort(function (a, b) { return b.runs - a.runs; }).slice(0, 8).filter(function (x) { return x.runs > 0; }).map(function (x) { return { label: x.name, val: x.runs }; });
+      var topWkts = list.slice().sort(function (a, b) { return b.wickets - a.wickets; }).slice(0, 8).filter(function (x) { return x.wickets > 0; }).map(function (x) { return { label: x.name, val: x.wickets }; });
+
+      var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + title + '</title>' +
+        '<style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h1{font-size:18px;margin:0 0 4px}p{font-size:12px;color:#475569;margin:0 0 12px}</style></head><body>' +
+        '<h1>PDUSU Inter-Collegiate Cricket 2026–27 — Tournament Graphical Summary</h1>' +
+        '<p>Generated: ' + new Date().toLocaleString() + '</p>' +
+        svgBar("Match Status Overview", statusBars, "#0b1933") +
+        svgBar("Top Innings Totals (Runs)", topScores, "#10b981") +
+        svgBar("Top Run Scorers (Orange Cap Race)", topRuns, "#f97316") +
+        svgBar("Top Wicket Takers (Purple Cap Race)", topWkts, "#7c3aed") +
+        '</body></html>';
+
+      if (mode === "download") {
+        var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = title + ".html";
+        a.click();
+      } else {
+        var win = window.open("", "_blank");
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.document.title = title;
+          setTimeout(function () { win.focus(); win.print(); }, 350);
+        }
+      }
+    }
+
+    var prevExec = window.executePrint;
+    window.executePrint = function (mode) {
+      var sel = document.getElementById("print-section-select");
+      if (sel && sel.value === "player_comparison") {
+        openPlayerComparisonReport(mode);
+        return;
+      }
+      if (sel && sel.value === "graphical_summary") {
+        openGraphicalSummaryReport(mode);
+        return;
+      }
+      var slug = buildReportSlug() + "_PDUSU_2026_27";
+      var oldTitle = document.title;
+      document.title = slug;
+      if (typeof prevExec === "function") {
+        prevExec(mode);
+      } else if (mode === "print") {
+        window.print();
+      }
+      setTimeout(function () { document.title = oldTitle; }, 2500);
+    };
+    return;
+
+    window.executePrint = function (mode) {
+      var sel = document.getElementById("print-section-select");
+      if (sel && sel.value === "player_comparison") {
+        openPlayerComparisonReport(mode);
+        return;
+      }
+      var slug = buildReportSlug() + "_PDUSU_2026_27";
+      var oldTitle = document.title;
+      document.title = slug;
+      if (typeof prevExec === "function") {
+        prevExec(mode);
+      } else if (mode === "print") {
+        window.print();
+      }
+      setTimeout(function () { document.title = oldTitle; }, 2500);
+    };
+  })();
+
+
+  (function () {
+    "use strict";
+    var origOpenVis = window.openPublicViewModal;
+    if (typeof origOpenVis === "function") {
+      window.openPublicViewModal = function () {
+        origOpenVis();
+        var body = document.getElementById("public-view-modal-body");
+        if (!body || body.querySelector("#pub-vis-player-comp")) return;
+        var vis = (publicState && publicState.publicVisibility && publicState.publicVisibility.statsCards) || {};
+        var checked = vis.playerComparison !== false ? " checked" : "";
+        var wrap = document.createElement("div");
+        wrap.className = "p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2";
+        wrap.innerHTML =
+          '<label class="flex items-center gap-2 font-bold text-navy-900 cursor-pointer">' +
+            '<input id="pub-vis-player-comp" type="checkbox"' + checked + ' class="w-4 h-4 accent-indigo-600" />' +
+            '<span>📈 All Players Comparison (ICC Metrics)</span>' +
+          '</label>' +
+          '<span class="text-[11px] text-slate-500">Stats &amp; Leaderboards section</span>';
+        body.appendChild(wrap);
+        var cb = wrap.querySelector("#pub-vis-player-comp");
+        if (cb) {
+          cb.addEventListener("change", function () {
+            if (!publicState.publicVisibility) publicState.publicVisibility = {};
+            if (!publicState.publicVisibility.statsCards) publicState.publicVisibility.statsCards = {};
+            publicState.publicVisibility.statsCards.playerComparison = cb.checked;
+            if (typeof persistPublicState === "function") persistPublicState();
+            if (typeof renderAll === "function") renderAll();
+          });
+        }
+      };
+    }
+  })();
+
+
+  // =========================================================================
+  // 18. PRINT MODAL REPORT SYNC & PUBLIC VIEW ADMIN SETTINGS SYNC
+  // =========================================================================
+  (function () {
+    "use strict";
+
+    function ensureReportOptions() {
+      var sel = document.getElementById("print-section-select");
+      if (!sel) return;
+      var extras = [
+        { val: "player_comparison", label: "All Players Comparison (ICC Metrics & Graphs)" },
+        { val: "graphical_summary", label: "Tournament Graphical Summary (Charts & Visuals)" }
+      ];
+      extras.forEach(function (ex) {
+        var exists = false;
+        for (var i = 0; i < sel.options.length; i++) {
+          if (sel.options[i].value === ex.val) { exists = true; break; }
+        }
+        if (!exists) {
+          var opt = document.createElement("option");
+          opt.value = ex.val;
+          opt.textContent = ex.label;
+          var completeOpt = sel.querySelector('option[value="complete"]');
+          if (completeOpt) sel.insertBefore(opt, completeOpt);
+          else sel.appendChild(opt);
+        }
+      });
+    }
+
+    function ensurePublicViewModalContent() {
+      var body = document.getElementById("public-view-modal-body");
+      if (!body) return;
+      if (body.children.length > 0 && body.querySelector("#pub-vis-player-comp")) return;
+
+      var vis = (typeof getPublicVisibility === "function") ? getPublicVisibility() : {
+        tabs: { live: true, bracket: true, schedule: true, squads: true, stats: true },
+        liveSubTabs: { live: true, scorecard: true, overs: true, xi: true },
+        statsCards: { summary: true, orangeCap: true, purpleCap: true, teamTotals: true, boundaries: true, playerComparison: true }
+      };
+
+      function chk(id, label, sub, checked) {
+        return '<label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-indigo-300">' +
+          '<input id="' + id + '" type="checkbox"' + (checked !== false ? ' checked' : '') + ' class="mt-0.5 w-4 h-4 accent-indigo-600" />' +
+          '<span><span class="block font-bold text-navy-900">' + label + '</span><span class="block text-[11px] text-slate-500">' + sub + '</span></span>' +
+        '</label>';
+      }
+
+      body.innerHTML =
+        '<div class="space-y-4">' +
+          '<div>' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-navy-900 mb-2">1. Primary Navigation Tabs (Public View)</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+              chk("pv-tab-live", "🔴 Live Match Center", "Main match strip, hero card & sidebar", vis.tabs.live) +
+              chk("pv-tab-bracket", "🏆 Knockout Bracket", "19-team Pool A & B bracket", vis.tabs.bracket) +
+              chk("pv-tab-schedule", "📅 Schedule & Results", "18-match fixture list & filters", vis.tabs.schedule) +
+              chk("pv-tab-squads", "👥 Teams & Playing XI", "Team rosters & playing XI viewer", vis.tabs.squads) +
+              chk("pv-tab-stats", "📊 Stats & Leaderboards", "Tournament summary & leaderboards", vis.tabs.stats) +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-navy-900 mb-2">2. Live Match Center Sub-Tabs</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+              chk("pv-sub-live", "💬 Live & Commentary", "Ball-by-ball commentary feed", vis.liveSubTabs.live) +
+              chk("pv-sub-scorecard", "📋 Full Scorecard", "Batting, bowling, extras & FoW", vis.liveSubTabs.scorecard) +
+              chk("pv-sub-overs", "📈 Over-by-Over & Worm", "Run worm chart & over breakdown", vis.liveSubTabs.overs) +
+              chk("pv-sub-xi", "👥 Playing XI", "Match playing XI tab inside hero card", vis.liveSubTabs.xi) +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div class="text-[11px] font-black uppercase tracking-wider text-navy-900 mb-2">3. Stats &amp; Leaderboards Sections</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+              chk("pv-st-summary", "📌 Top Summary Cards", "Matches, walkovers, runs & wickets", vis.statsCards.summary) +
+              chk("pv-st-orange", "🧡 Orange Cap", "Top run scorers leaderboard", vis.statsCards.orangeCap) +
+              chk("pv-st-purple", "💜 Purple Cap", "Top wicket takers leaderboard", vis.statsCards.purpleCap) +
+              chk("pv-st-totals", "🏟️ Highest Team Totals", "Best innings totals", vis.statsCards.teamTotals) +
+              chk("pv-st-bounds", "💥 Boundaries (4s & 6s)", "Most fours & sixes", vis.statsCards.boundaries) +
+              chk("pub-vis-player-comp", "📈 All Players Comparison (ICC)", "Full ICC metrics table & export", vis.statsCards.playerComparison) +
+            '</div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2 border-t border-slate-200">' +
+            '<button type="button" onclick="window.closePublicViewModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Close</button>' +
+            '<button type="button" id="pv-save-btn" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold cursor-pointer">💾 Save Visibility</button>' +
+          '</div>' +
+        '</div>';
+
+      var saveBtn = body.querySelector("#pv-save-btn");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", function () {
+          var next = {
+            tabs: {
+              live: !!body.querySelector("#pv-tab-live").checked,
+              bracket: !!body.querySelector("#pv-tab-bracket").checked,
+              schedule: !!body.querySelector("#pv-tab-schedule").checked,
+              squads: !!body.querySelector("#pv-tab-squads").checked,
+              stats: !!body.querySelector("#pv-tab-stats").checked
+            },
+            liveSubTabs: {
+              live: !!body.querySelector("#pv-sub-live").checked,
+              scorecard: !!body.querySelector("#pv-sub-scorecard").checked,
+              overs: !!body.querySelector("#pv-sub-overs").checked,
+              xi: !!body.querySelector("#pv-sub-xi").checked
+            },
+            statsCards: {
+              summary: !!body.querySelector("#pv-st-summary").checked,
+              orangeCap: !!body.querySelector("#pv-st-orange").checked,
+              purpleCap: !!body.querySelector("#pv-st-purple").checked,
+              teamTotals: !!body.querySelector("#pv-st-totals").checked,
+              boundaries: !!body.querySelector("#pv-st-bounds").checked,
+              playerComparison: !!body.querySelector("#pub-vis-player-comp").checked
+            }
+          };
+          if (typeof publicState !== "undefined") {
+            publicState.publicVisibility = next;
+            if (typeof persistPublicState === "function") persistPublicState();
+          }
+          if (typeof window.closePublicViewModal === "function") window.closePublicViewModal();
+          if (typeof renderAll === "function") renderAll();
+          if (typeof showToast === "function") showToast("Public View visibility settings saved!");
+        });
+      }
+    }
+
+    var origOpenPrint = window.openPrintModal;
+    window.openPrintModal = function () {
+      ensureReportOptions();
+      if (typeof origOpenPrint === "function") origOpenPrint();
+      else {
+        var m = document.getElementById("print-modal");
+        if (m) m.classList.remove("hidden");
+      }
+      ensureReportOptions();
+    };
+
+    window.openPublicViewModal = function () {
+      var m = document.getElementById("public-view-modal");
+      if (m) m.classList.remove("hidden");
+      ensurePublicViewModalContent();
+    };
+    window.closePublicViewModal = function () {
+      var m = document.getElementById("public-view-modal");
+      if (m) m.classList.add("hidden");
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", ensureReportOptions);
+    } else {
+      ensureReportOptions();
+    }
   })();
 
   </script>
